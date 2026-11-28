@@ -1214,6 +1214,7 @@ const NV = ['home', 'wallet', 'month', 'add', 'journal', 'negocio', 'more']; $('
 }
 const NAVSTACK = [];
 function go(route, fromPop) {
+if (route !== S.route) S.sel = null;
 if (!fromPop && route !== S.route) {
 if (NAVSTACK.length > 1 && NAVSTACK[NAVSTACK.length - 2] === route) { history.back(); return; }
 if (!NAVSTACK.length) NAVSTACK.push(S.route);
@@ -1245,7 +1246,9 @@ const c = cat(t.cat); const a = acct(t.acct); const to = acct(t.to);
 const cls = (t.type === 'income' || t.type === 'loan_in') ? 'income' : t.type === 'transfer' ? 'transfer' : t.recurring ? 'recurring' : '';
 const amt = (t.type === 'income' || t.type === 'loan_in') ? `<span class="amt pos num">+${cents(money(t.amount))}</span>` : t.type === 'transfer' ? `<span class="amt num">${cents(money(t.amount))}</span>` : `<span class="amt num">−${cents(money(t.amount))}</span>`;
 const sub = t.type === 'transfer' ? `${esc(a ? a.name : '?')} → ${esc(to ? to.name : '?')}` : (t.type === 'loan_in' || t.type === 'loan_out') ? `Préstamo${a ? ' · ' + esc(a.name) : ''}` : `${esc(c ? c.name : 'Sin categoría')}${a ? ' · ' + esc(a.name) : ''}`;
-return `<button class="li ${cls}" data-act="edittx" data-id="${t.id}"><span class="ic" style="background:${t.type === 'income' || t.type === 'loan_in' ? '#e3f3df' : t.type === 'transfer' ? '#fff4c2' : tintOf(t.cat)}">${iconHTML(t.type === 'transfer' ? 's:ui_transfer' : (c ? c.icon : 's:moneda'), 28)}</span><span class="tx-main"><b>${esc(t.note || (c ? c.name : 'Movimiento'))}</b><span>${sub}${t.feel && A_feels() && A_feels()[t.feel] ? ' · ' + A_feels()[t.feel].e : ''}${t.example ? ' · ejemplo' : ''}</span></span>${amt}</button>`;
+const sel = S.sel; const canSel = sel && !t.qgrp && !/^loan_/.test(t.type);
+const on = canSel && sel.has(t.id);
+return `<button class="li ${cls}${sel ? ' selmode' : ''}${on ? ' sel-on' : ''}${sel && !canSel ? ' sel-no' : ''}" data-act="${sel ? (canSel ? 'selTx' : 'selNo') : 'edittx'}" data-id="${t.id}"${canSel ? ` aria-pressed="${on}"` : ''}>${canSel ? '<span class="selbox" aria-hidden="true"></span>' : ''}<span class="ic" style="background:${t.type === 'income' || t.type === 'loan_in' ? '#e3f3df' : t.type === 'transfer' ? '#fff4c2' : tintOf(t.cat)}">${iconHTML(t.type === 'transfer' ? 's:ui_transfer' : (c ? c.icon : 's:moneda'), 28)}</span><span class="tx-main"><b>${esc(t.note || (c ? c.name : 'Movimiento'))}</b><span>${sub}${t.feel && A_feels() && A_feels()[t.feel] ? ' · ' + A_feels()[t.feel].e : ''}${t.example ? ' · ejemplo' : ''}</span></span>${amt}</button>`;
 }
 screens.home = () => {
 const st = S.settings; const k = ym(today()); const list = txIn(k);
@@ -1323,7 +1326,8 @@ const groups = {}; list.forEach(t => (groups[t.date] = groups[t.date] || []).pus
 const tot = { in: incomeOf(list), out: spentOf(list, { withSaving: true }) };
 const compact = opts && opts.compact && !S.showFilters && !f.q && f.cat === 'all' && f.acct === 'all' && f.month === 'all';
 const days = Object.keys(groups).length ? Object.entries(groups).map(([d, items]) => { const closed = dayClosed(d); const tot = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0); return `<div class="daygrp ${closed ? 'closed' : ''}"><button class="dayhead" data-dayfold="${d}" aria-expanded="${!closed}"><span>${fmtDate(d)}<em>${items.length} ${items.length === 1 ? 'movimiento' : 'movimientos'}</em></span><span class="num ${tot > 0 ? 'pos' : ''}"><span>${cents(money(tot, { sign: true }))}</span><i class="chev"></i></span></button><div class="dayitems">${items.map(txRow).join('')}</div></div>`; }).join('') : '<div class="card empty">No hay movimientos con estos filtros.</div>';
-if (compact) return `<div class="tabs-line">${[['all', 'Todos'], ['expense', 'Gastos'], ['income', 'Ingresos'], ['transfer', 'Transf.']].map(([v, n]) => `<button data-f="type" data-v="${v}" aria-pressed="${f.type === v}">${n}</button>`).join('')}</div><div class="list days">${days}</div>`;
+const selBar = selBarHTML(list);
+if (compact) return `<div class="tabs-line">${[['all', 'Todos'], ['expense', 'Gastos'], ['income', 'Ingresos'], ['transfer', 'Transf.']].map(([v, n]) => `<button data-f="type" data-v="${v}" aria-pressed="${f.type === v}">${n}</button>`).join('')}</div>${selBar}<div class="list days">${days}</div>`;
 return `<div class="card stack">
 <input class="in" id="fq" placeholder="Buscar por nota o categoría" value="${esc(f.q)}" type="search">
 <div class="seg"><button data-f="type" data-v="all" aria-pressed="${f.type === 'all'}">Todo</button><button data-f="type" data-v="expense" aria-pressed="${f.type === 'expense'}">Gastos</button><button data-f="type" data-v="income" aria-pressed="${f.type === 'income'}">Ingresos</button><button data-f="type" data-v="transfer" aria-pressed="${f.type === 'transfer'}">Transf.</button></div>
@@ -1335,8 +1339,36 @@ return `<div class="card stack">
 <div class="row between faint"><span>${list.length} movimientos</span><span class="num"><span class="pos">+${money(tot.in)}</span> · <span class="neg">−${money(tot.out)}</span></span></div>
 </div>
 ${opts && opts.compact ? '<button class="btn sm" data-act="hideFilters" style="align-self:flex-start">Cerrar filtros</button>' : ''}
-<div class="list days">${days}</div>`;
+${selBar}<div class="list days">${days}</div>`;
 }
+// selección múltiple de movimientos: elegir uno por uno o todos los de la lista y borrarlos juntos
+const selOk = t => !t.qgrp && !/^loan_/.test(t.type);
+function selBarHTML(list) {
+S.selList = list.filter(selOk).map(t => t.id);
+if (!S.sel) return S.tx.length ? `<div class="selbar off"><button class="btn sm" data-act="selStart">Seleccionar</button></div>` : '';
+const n = S.sel.size, all = S.selList.length && S.selList.every(id => S.sel.has(id));
+return `<div class="selbar"><span class="seln" id="selN">${n ? n + (n === 1 ? ' elegido' : ' elegidos') : 'Toca los que quieras borrar'}</span><span class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" data-act="selAll" id="selAllBtn">${all ? 'Ninguno' : 'Todos (' + S.selList.length + ')'}</button><button class="btn sm seldel" data-act="selDel" id="selDelBtn" ${n ? '' : 'disabled'}>Borrar</button><button class="btn sm" data-act="selEnd">Listo</button></span></div>`;
+}
+function selSync() {
+const n = S.sel ? S.sel.size : 0; const all = S.selList && S.selList.length && S.selList.every(id => S.sel.has(id));
+const N = $('#selN'); if (N) N.textContent = n ? n + (n === 1 ? ' elegido' : ' elegidos') : 'Toca los que quieras borrar';
+const B = $('#selDelBtn'); if (B) B.disabled = !n;
+const T = $('#selAllBtn'); if (T) T.textContent = all ? 'Ninguno' : 'Todos (' + S.selList.length + ')';
+}
+const SEL_ACTS = {
+selStart: () => { S.sel = new Set(); render(); },
+selEnd: () => { S.sel = null; render(); },
+selNo: () => toast('Este se borra desde su préstamo o compra a cuotas'),
+selTx: a => { const id = a.dataset.id; if (S.sel.has(id)) S.sel.delete(id); else S.sel.add(id); const on = S.sel.has(id); document.querySelectorAll(`.li[data-id="${id}"]`).forEach(b => { b.classList.toggle('sel-on', on); b.setAttribute('aria-pressed', on); }); selSync(); },
+selAll: () => { const ids = S.selList || []; const all = ids.length && ids.every(id => S.sel.has(id)); if (all) ids.forEach(id => S.sel.delete(id)); else ids.forEach(id => S.sel.add(id)); document.querySelectorAll('.li.selmode[aria-pressed]').forEach(b => { const on = S.sel.has(b.dataset.id); b.classList.toggle('sel-on', on); b.setAttribute('aria-pressed', on); }); selSync(); },
+selDel: async () => {
+const ids = [...S.sel].filter(id => S.tx.some(t => t.id === id)); if (!ids.length) return;
+const n = ids.length; if (!(await App.ask(n === 1 ? '¿Borrar este movimiento? El saldo de su cuenta se ajusta solo.' : `¿Borrar estos ${n} movimientos? Los saldos de las cuentas se ajustan solos.`, 'Sí, borrar'))) return;
+const set = new Set(ids); const ms = S.tx.filter(t => set.has(t.id)).map(t => ym(t.date));
+S.tx = S.tx.filter(t => !set.has(t.id)); saveTxMonths(ms); S.sel = null;
+toast(n === 1 ? 'Movimiento borrado' : n + ' movimientos borrados'); render();
+}
+};
 screens.tx = () => `
 ${bannerHTML('tx') || ''}
 ${header('tx', '<button class="btn sm" data-act="quickadd">Nuevo +</button>')}
@@ -1727,6 +1759,7 @@ if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListen
 addEventListener('pagehide', () => Store.flushAll());
 document.addEventListener('visibilitychange', () => { if (document.hidden) Store.flushAll(); });
 }
+Object.assign(ACTIONS, SEL_ACTS);
 function applyThemeEarly() { /* CSS defaults already paint the sky */ }
 window.App = {
 start, S, $, $$, esc, uid, pad, ymd, parseYmd, addDays, today, ym, MONTHS, MON3, DOW, dowIdx, cap, monthLabel, addMonths, daysIn, isoWeek, weekStart,

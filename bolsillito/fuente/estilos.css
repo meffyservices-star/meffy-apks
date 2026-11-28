@@ -2728,3 +2728,16 @@ body:has(.ngx){background:#f3f4f8!important;background-image:none!important}body
 .notif-x { background: none; border: 0; color: #b98a9c; font-size: 12px; padding: 6px; opacity: .7; cursor: pointer; }
 @keyframes notifBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .notif-go { animation: none; } }
+
+/* selección múltiple de movimientos */
+.selbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 16px; background: rgba(255,255,255,.7); border: 1px solid var(--glass-line); position: sticky; top: 6px; z-index: 5; backdrop-filter: blur(6px); }
+.selbar.off { background: none; border: 0; padding: 0; justify-content: flex-end; position: static; backdrop-filter: none; }
+.selbar .seln { font-weight: 700; font-size: 13px; }
+.selbar .seldel { background: #f7a3b8; color: #6b2a40; }
+.selbar .seldel:disabled { opacity: .45; }
+.li.selmode { position: relative; transition: transform .12s, box-shadow .12s; }
+.li .selbox { width: 22px; height: 22px; flex: none; border-radius: 7px; border: 2px solid #e0a9bd; background: #fff; display: grid; place-items: center; transition: background .12s, transform .12s; }
+.li.sel-on { box-shadow: 0 0 0 2px var(--accent) inset; }
+.li.sel-on .selbox { background: var(--accent); border-color: var(--accent); transform: scale(1.08); }
+.li.sel-on .selbox::after { content: ''; width: 9px; height: 5px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: translate(0,-1px) rotate(-45deg); }
+.li.sel-no { opacity: .5; }
