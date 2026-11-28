@@ -113,7 +113,7 @@ ${isCard ? `<div class="seg"><button data-act="acctTab" data-v="mov" aria-presse
 ${tab === 'cuotas' && isCard ? `
 <div class="list">${mine.length ? mine.map(c => { const k = paid(c); return `<button class="li cuota-row" data-act="cuota" data-id="${c.id}"><span class="ic">${iconHTML((A.cat(c.cat) || {}).icon || 's:bolsa', 30)}</span><span class="tx-main"><span class="row between"><b>${esc(c.name)}</b><b class="num">${money(cuotaAmt(c))}/mes</b></span><span class="prog" style="margin:4px 0 2px"><i style="width:${Math.round(k / c.n * 100)}%"></i></span><span>${k >= c.n ? '¡Pagada completa!' : 'Cuota ' + k + ' de ' + c.n + ' · faltan ' + money(left(c))}</span></span></button>`; }).join('') : '<div class="card empty">Aquí verás tus compras a cuotas: cuánto pagas cada mes y cuánto te falta.</div>'}</div>
 <button class="btn pink" data-act="cuotaNew" data-acct="${a.id}" style="justify-content:center;padding:12px">Nueva compra a cuotas</button>`
-  : `<div class="list">${txs.length ? txs.map(A.txRow).join('') : '<div class="card empty">Esta cuenta todavía no tiene movimientos.</div>'}</div>
+  : `${txs.length && A.selBarHTML ? A.selBarHTML(txs) : ''}<div class="list">${txs.length ? txs.map(A.txRow).join('') : '<div class="card empty">Esta cuenta todavía no tiene movimientos.</div>'}</div>
 ${isCard ? '<p class="faint" style="text-align:center;margin:0">Las cuotas se anotan solas cada mes en esta tarjeta.</p>' : ''}`}
 <button class="btn" data-act="editacct" data-id="${a.id}" style="justify-content:center">Editar cuenta</button>`;
 };
