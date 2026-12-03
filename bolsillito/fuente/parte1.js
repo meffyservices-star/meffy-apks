@@ -462,7 +462,7 @@ A.start = async () => {
   const cur = ym(today()), prev = A.addMonths(cur, -1);
   if (S.settings.lastStory !== cur && A.txIn(prev).some(t => !t.example)) { S.settings.lastStory = cur; A.saveSettings(); setTimeout(() => showStory(prev), 900); }
   else if (!S.settings.lastStory) { S.settings.lastStory = cur; A.saveSettings(); }
-  const yy = new Date().getFullYear(); if (new Date().getMonth() === 0 && new Date().getDate() <= 10 && S.settings.lastYearStory !== yy && yearSlides(yy - 1)) { S.settings.lastYearStory = yy; A.saveSettings(); setTimeout(() => showYear(yy - 1), 1600); }
+  const hoyY = new Date(), yy = hoyY.getFullYear(); const sy = (hoyY.getMonth() === 11 && hoyY.getDate() >= 28) ? yy : (hoyY.getMonth() === 0 && hoyY.getDate() <= 10) ? yy - 1 : 0; /* resumen anual: del 28 de diciembre al 10 de enero, una sola vez por año */ if (sy && S.settings.lastYearStory !== sy + 1 && yearSlides(sy)) { S.settings.lastYearStory = sy + 1; A.saveSettings(); setTimeout(() => showYear(sy), 1600); }
   A.renderNav(); A.render();
 };
 })();
