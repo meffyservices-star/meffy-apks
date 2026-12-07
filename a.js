@@ -1097,7 +1097,8 @@ on('copyinv', async el => { try { if (navigator.share) await navigator.share({ t
 V.info = () => top({ back: 1 }) + `<h1 class="h1">Información</h1><section class="card" style="background:linear-gradient(160deg,var(--pcl),var(--pc));color:var(--onpc);margin-top:10px"><div style="display:flex;gap:14px;align-items:center">${A.logo(72, '#fff', 'var(--pc)')}<div><div style="font-family:'Great Vibes',cursive;font-size:46px;line-height:1">aeffy</div><span class="lock" style="background:rgba(0,0,0,.25);color:#fff">Versión 1.0</span> <span class="lock" style="background:var(--p);color:var(--onp)">Beta</span></div></div><p style="opacity:.85">Estás al día</p><button class="btn t" data-a="checkupd">${ms('sync')}Buscar actualizaciones</button></section>
   <div class="sg">Creadora</div><section class="card" style="display:flex;gap:14px;align-items:center"><span class="avatar" style="width:56px;height:56px">${shp('flower')}<b style="color:var(--onp)">M</b></span><div><b style="font-family:var(--hf);font-size:18px">Meffy</b><div class="muted small">Creadora y desarrolladora de aeffy</div></div></section>
   <p class="muted small" style="text-align:center;margin-top:24px">Hecho con cariño para quien todavía guarda su música.</p>`;
-on('checkupd', async () => { try { const r = await navigator.serviceWorker?.getRegistration(); if (r) { await r.update(); toast('Estás en la última versión') } else toast('Estás en la última versión') } catch (e) { toast('Estás en la última versión') } });
+A.goUpdate = v => { A.saveNow && A.saveNow(); try { sessionStorage.setItem('ae_resume_play', A.P.cur && !A.P.au.paused ? '1' : '') } catch (e) { } const q = new URLSearchParams(location.search); q.set('u', v || Date.now()); location.replace(location.pathname + '?' + q + location.hash) };
+on('checkupd', async () => { toast('Buscando versión nueva…'); try { const j = await fetch('/v.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()); if (j && j.v && j.v > A.BUILD) { toast('Actualizando a la versión ' + j.v + '…'); setTimeout(() => A.goUpdate(j.v), 600) } else toast('Ya tienes la última versión (' + A.BUILD + ')') } catch (e) { toast('No pude revisar, revisa tu conexión') } });
 
 /* ---------- AJUSTES ---------- */
 const SEC = [
@@ -2152,7 +2153,7 @@ function autoBackup() { const k = A.dkey(new Date()); if (localStorage.getItem('
 {
 const { $, esc, ms, toast, P, on } = A;
 const N = window.AeffyNative;
-A.BUILD = 28;
+A.BUILD = 29;
 A.native = !!N;
 if (N) {
   try { localStorage.setItem('ae_inapp', '1') } catch (e) { }
@@ -2314,7 +2315,7 @@ A.resumeNow = async () => {
 /* actualizar sin interrumpir: solo cuando la app está en segundo plano y no suena nada */
 {
 const P = A.P;
-const tryUpdate = () => { if (A.pendingUpdate && document.hidden && (!P.cur || P.au.paused)) { A.saveNow && A.saveNow(); location.reload() } };
+const tryUpdate = () => { if (A.pendingUpdate && document.hidden && (!P.cur || P.au.paused)) A.goUpdate() };
 document.addEventListener('visibilitychange', tryUpdate);
 P.au.addEventListener('pause', () => setTimeout(tryUpdate, 1500));
 }
@@ -2608,13 +2609,13 @@ const showUp = () => {
   if (shownUp || !A.pendingUpdate || document.hidden) return; shownUp = true;
   const d = document.createElement('div'); d.className = 'upbar'; d.innerHTML = `${ms('system_update')}<span>Hay una versión nueva de aeffy</span><button class="btn" id="upgo">Actualizar</button><button class="ib" id="upx" aria-label="Luego">${ms('close')}</button>`;
   document.body.appendChild(d);
-  d.querySelector('#upgo').onclick = () => { A.saveNow && A.saveNow(); try { sessionStorage.setItem('ae_resume_play', P.cur && !P.au.paused ? '1' : '') } catch (e) { } location.reload() };
+  d.querySelector('#upgo').onclick = () => A.goUpdate();
   d.querySelector('#upx').onclick = () => d.remove();
 };
 setInterval(showUp, 4000); document.addEventListener('visibilitychange', showUp);
 /* también lo revisa en el navegador, no solo en la app */
 const chk = () => fetch('/v.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(j => { if (j && j.v && A.BUILD && j.v > A.BUILD) A.pendingUpdate = 1 }).catch(() => { });
-setTimeout(chk, 8000); setInterval(chk, 10 * 60000);
+setTimeout(chk, 1500); setInterval(chk, 5 * 60000);
 }
 
 /* aeffy · Forma del avatar y animación que pasa de una forma a otra (como Sosu) */
