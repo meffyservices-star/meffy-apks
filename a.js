@@ -519,41 +519,119 @@ A.render = () => {
   A.paintMini(); A.afterRender && A.afterRender(v); A.upgradeCovers()
 };
 
-/* ---------- mini reproductor ---------- */
+/* ---------- mini reproductor (v28: nuevo diseño con disco, gestos y animaciones) ---------- */
+const hiRes = t => { if (!t) return ''; const e = String(t.ext || '').toLowerCase(); if ((t.bits || 0) >= 24 || (t.sr || 0) > 48000) return 'HI-RES'; return /flac|wav|alac|aiff?|ape|wv/.test(e) ? 'LOSSLESS' : '' };
+const hiTag = t => { const h = hiRes(t); return h ? `<span class="hr">${h}</span>` : '' };
+const spotOn = () => !!(A.spot && A.spot.role);
+const spotName = () => { const S = A.spot; if (!S || !S.role) return ''; const host = (S.people || []).find(p => p.host); return S.meta?.name || ('Spot de ' + (S.role === 'host' ? (A.me?.display_name || 'ti') : (host?.name || 'tu amiga'))) };
+let miniId = null, trDir = 0, swallow = 0;
 A.paintMini = () => {
-  const t = A.byId(P.cur), m = $('#mini'), playing = P.cur && !P.au.paused;
-  m.innerHTML = `${t ? cov(t) : `<div class="cov" style="width:48px;border-radius:12px;background:rgba(0,0,0,.2)">${ms('music_note')}</div>`}<div class="t"><b>${t ? esc(t.name) : 'Nada sonando'}</b><span>${t ? esc(t.artist) : 'Elige una canción de tu biblioteca'}</span></div>
-   <button class="ring" data-a="toggle" aria-label="${playing ? 'Pausar' : 'Reproducir'}"><svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="21" id="mring" stroke-dasharray="132" stroke-dashoffset="132"/></svg>${ms(playing ? 'pause' : 'play_arrow', 1)}</button><button class="ib" data-a="next" aria-label="Siguiente">${ms('skip_next', 1)}</button>`;
-  m.dataset.a = t ? 'openfp' : 'noop'
+  const t = A.byId(P.cur), m = $('#mini'), playing = !!(P.cur && !P.au.paused), key = (t ? t.id : '') + '|' + (spotOn() ? A.spot.code + (A.spot.people || []).length : '');
+  m.classList.toggle('on', playing); m.classList.toggle('empty', !t); m.classList.toggle('sp', spotOn());
+  if (miniId === key && m.firstChild) { const b = $('.mpp .ms', m); if (b && b.textContent !== (playing ? 'pause' : 'play_arrow')) { b.textContent = playing ? 'pause' : 'play_arrow'; b.parentNode.classList.remove('bump'); void b.offsetWidth; b.parentNode.classList.add('bump') } const pp = $('.mpp', m); if (pp) pp.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir'); return }
+  const fresh = miniId !== null && t && miniId.split('|')[0] !== t.id; miniId = key;
+  const sub2 = t ? (hiRes(t) ? `${ms('graphic_eq')}${hiRes(t)}${t.ext ? ' · ' + esc(String(t.ext).toUpperCase()) : ''}` : `${ms('library_music')}${esc(P.from.replace(/^Álbum · /, ''))}`) : '';
+  m.innerHTML = `<div class="mrow"><div class="mcv">${t ? cov(t) : `<div class="cov">${ms('music_note')}</div>`}<i class="hole"></i></div>
+   <div class="t"><b>${t ? esc(t.name) : 'Nada sonando'}</b><span class="sub${t ? ' flip' : ''}"><span class="s1">${t ? esc(t.artist) : 'Elige una canción de tu biblioteca'}</span>${t ? `<span class="s2">${sub2}</span>` : ''}</span></div>
+   ${t ? `<button class="ib mdev" data-a="recast" aria-label="Dispositivos">${ms('bluetooth')}</button>` : ''}
+   <button class="mpp" data-a="toggle" aria-label="${playing ? 'Pausar' : 'Reproducir'}">${ms(playing ? 'pause' : 'play_arrow', 1)}</button>${t ? `<button class="ib mnx" data-a="next" aria-label="Siguiente">${ms('skip_next', 1)}</button>` : ''}</div>
+   ${spotOn() ? `<div class="mspot" data-a="go" data-v="spot/${esc(A.spot.code)}"><span>${ms('sensors')}<b>${esc(spotName())}</b></span><span>${ms('group')}${(A.spot.people || []).length || 1}</span></div>` : ''}<i class="mpg"></i>`;
+  m.dataset.a = t ? 'openfp' : 'noop'; A.upgradeCovers && A.upgradeCovers(m);
+  if (fresh) { const r = $('.mrow', m); r.classList.add(trDir < 0 ? 'inL' : 'inR'); setTimeout(() => r.classList.remove('inL', 'inR'), 450) }
+  if (!m._g) miniGestures(m)
 };
-A.updProg = c => { const d = P.au.duration || 0, r = $('#mring'); if (r) r.setAttribute('stroke-dashoffset', 132 - (d ? c / d : 0) * 132) };
+A.updProg = c => { const d = P.au.duration || 0, p = d ? c / d : 0, m = $('#mini'); if (m) m.style.setProperty('--pg', (p * 100).toFixed(2) + '%') };
+/* gestos del mini: deslizar a los lados cambia de canción, hacia arriba abre el reproductor */
+function miniGestures(m) {
+  m._g = 1; let x0 = null, y0 = 0, dx = 0, dy = 0, mode = '';
+  m.addEventListener('pointerdown', e => { if (!P.cur || e.target.closest('button,.mspot')) return; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; mode = '' });
+  m.addEventListener('pointermove', e => {
+    if (x0 === null) return; dx = e.clientX - x0; dy = e.clientY - y0;
+    if (!mode && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) mode = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    const r = $('.mrow', m); if (!r) return;
+    if (mode === 'x') { r.style.transition = 'none'; r.style.transform = `translateX(${dx * .8}px)`; r.style.opacity = Math.max(.3, 1 - Math.abs(dx) / 260) }
+    if (mode === 'y' && dy < 0) { m.style.transition = 'none'; m.style.transform = `translateY(${Math.max(-40, dy / 3)}px) scale(${1 + Math.min(.03, -dy / 2000)})` }
+  });
+  const end = () => {
+    if (x0 === null) return; x0 = null; const r = $('.mrow', m);
+    if (mode) { swallow = Date.now() }
+    m.style.transition = ''; m.style.transform = '';
+    if (r) { r.style.transition = ''; r.style.transform = ''; r.style.opacity = '' }
+    if (mode === 'x' && Math.abs(dx) > 70) { if (r) { r.style.transform = `translateX(${dx > 0 ? 120 : -120}%)`; r.style.opacity = '0' } trDir = dx < 0 ? 1 : -1; setTimeout(() => { dx < 0 ? A.next() : (P.au.currentTime = 0, A.prev()) }, 160) }
+    else if (mode === 'y' && dy < -40) A.openFp();
+    mode = ''
+  };
+  m.addEventListener('pointerup', end); m.addEventListener('pointercancel', end)
+}
+document.addEventListener('click', e => { if (Date.now() - swallow < 350 && e.target.closest('#mini,#fp')) { e.preventDefault(); e.stopImmediatePropagation() } }, true);
 
 /* ---------- reproductor completo ---------- */
-let fpMode = '';
+let fpMode = '', fpEnter = 0, popFav = 0;
+const MODE_LBL = { lyrics: 'Cerrar letras', queue: 'Cerrar lista de reproducción', people: 'Cerrar lista de miembros' };
 function fpHtml() {
   const t = A.byId(P.cur); if (!t) return '';
-  const r = (A.META[t.id] && A.META[t.id].rating) || 0, playing = !P.au.paused;
-  return `<div class="in"><div class="fph"><button class="ib" data-a="closefp" aria-label="Cerrar">${ms('keyboard_arrow_down')}</button><div class="c"><small>Reproduciendo desde${P.from.startsWith('Álbum') ? ' álbum' : ''}:</small><b>${esc(P.from.replace(/^Álbum · /, ''))}</b></div><button class="ib" data-a="menu" data-id="${t.id}" aria-label="Opciones">${ms('more_horiz')}</button></div>
-  <div class="compact">${cov(t)}<div class="t"><b>${esc(t.name)}</b><span>${esc(t.artist)}</span><span class="proc">Procesado</span></div><button class="ib trbtn${A.ST.showTr ? ' on' : ''}" data-a="trly" aria-label="Traducir letra">${ms('translate')}</button><button class="ib" data-a="prev">${ms('skip_previous', 1)}</button><button class="ck s40${playing ? ' on' : ''}" data-a="toggle">${shp('cookie')}${ms(playing ? 'pause' : 'play_arrow', 1)}</button><button class="ib" data-a="next">${ms('skip_next', 1)}</button></div>
-  <div class="stage"><div class="bigcov">${cov(t, 'hi')}</div><div class="ly" id="ly"></div><div class="qv" id="qv"></div>
-   <div class="meta"><div><h2>${esc(t.name)}</h2><p>${esc(t.artist)}</p></div><div class="side2"><button class="ib" data-a="fav" data-id="${t.id}" aria-label="Me gusta">${ms('favorite', A.isFav(t.id))}</button><button class="ib" data-a="enqueue-menu" data-id="${t.id}" aria-label="Agregar a playlist">${ms('playlist_add')}</button></div></div>
+  const r = (A.META[t.id] && A.META[t.id].rating) || 0, playing = !P.au.paused, sp = spotOn(), fav = A.isFav(t.id);
+  const from = sp ? `<small>Reproduciendo desde Spot:</small><b>${esc(spotName())}</b>` : `<small>Reproduciendo desde${P.from.startsWith('Álbum') ? ' álbum' : ''}:</small><b>${esc(P.from.replace(/^Álbum · /, ''))}</b>`;
+  const ppBtn = (sz, id) => `<button class="pp ${sz}${playing ? ' on' : ''}" data-a="toggle"${id ? ` id="${id}"` : ''} aria-label="${playing ? 'Pausar' : 'Reproducir'}">${ms(playing ? 'pause' : 'play_arrow', 1)}</button>`;
+  const tiles = [['recast', 'devices', 'Dispositivos'], ['sleep', 'bedtime', 'Temporizador'], ['rate', 'filter_vintage', 'Calificar', r], ['lyrics', 'lyrics', 'Letra'], ['queue', 'format_list_bulleted', 'Cola']];
+  if (sp) tiles.push(['people', 'group', 'Miembros'], ['spchat', 'chat_bubble', 'Chat']);
+  const tile = ([k, i, l, n]) => k === 'lyrics' || k === 'queue' || k === 'people' ? `<button data-a="fpmode" data-v="${k}" class="${fpMode === k ? 'on' : ''}" aria-label="${l}">${ms(i)}</button>` : k === 'rate' ? `<button data-a="rate" data-id="${t.id}" class="${n ? 'on' : ''}" aria-label="${l}">${ms(i, !!n)}${n ? `<small>${n}</small>` : ''}</button>` : k === 'spchat' ? `<button data-a="fpchat" aria-label="${l}">${ms(i)}</button>` : `<button data-a="${k}" aria-label="${l}">${ms(i)}</button>`;
+  const host = sp ? (A.spot.people || []).slice(0, 5).map(p => `<i class="pav sm" title="${esc(p.name)}">${esc((p.name || '?')[0].toUpperCase())}</i>`).join('') : '';
+  return `<div class="in"><div class="fph"><button class="ib" data-a="${fpMode ? 'fpmode' : 'closefp'}" data-v="${fpMode}" aria-label="${fpMode ? 'Volver' : 'Cerrar'}">${ms(fpMode ? 'chevron_left' : 'keyboard_arrow_down')}</button><div class="c">${from}</div><button class="ib" data-a="menu" data-id="${t.id}" aria-label="Opciones">${ms('more_horiz')}</button></div>
+  <div class="compact">${cov(t)}<div class="t"><b>${esc(t.name)}</b><span>${esc(t.artist)}${hiTag(t)}</span></div>${fpMode === 'lyrics' ? `<button class="ib trbtn${A.ST.showTr ? ' on' : ''}" data-a="trly" aria-label="Traducir letra">${ms('translate')}</button><button class="ib" data-a="editly" data-id="${t.id}" aria-label="Editar letra">${ms('edit')}</button>` : ppBtn('s44')}</div>
+  <div class="stage"><div class="bigcov" id="bigcov">${cov(t, 'hi')}</div><div class="ly" id="ly"></div><div class="qv" id="qv"></div>
+   <div class="meta"><div><h2>${esc(t.name)}</h2><p>${esc(t.artist)}${hiTag(t)}</p>${host ? `<div class="sppl">${host}</div>` : ''}</div><div class="side2"><button class="ib fav${fav ? ' on' : ''}${popFav ? ' pop' : ''}" data-a="fav" data-id="${t.id}" aria-label="Me gusta">${ms('favorite', fav)}</button><button class="ib" data-a="enqueue-menu" data-id="${t.id}" aria-label="Agregar a playlist">${ms('playlist_add')}</button></div></div>
    <div class="prog"><div class="wave" id="wave" role="slider" aria-label="Posición" tabindex="0"><svg id="wsvg"></svg><span class="th" id="wth"></span></div><div class="times"><span id="tc">0:00</span><span class="fmt">${ms('graphic_eq')}${esc([t.ext, t.bits ? t.bits + '-bit' : '', t.sr ? (t.sr / 1000).toFixed(1).replace('.0', '') + ' kHz' : ''].filter(Boolean).join(' · ') || 'Local')}</span><span id="td">${fmt(t.dur)}</span></div></div>
-   <div class="tp"><button class="ib${P.shuffle ? ' on' : ''}" data-a="shuffle" aria-label="Aleatorio">${ms('shuffle')}</button><button class="ib" data-a="prev" aria-label="Anterior">${ms('skip_previous', 1)}</button><button class="ck s80${playing ? ' on' : ''}" data-a="toggle" id="fpPlay" aria-label="Reproducir o pausar">${shp('cookie')}${ms(playing ? 'pause' : 'play_arrow', 1)}</button><button class="ib" data-a="next" aria-label="Siguiente">${ms('skip_next', 1)}</button><button class="ib${P.repeat ? ' on' : ''}${P.repeat === 2 ? ' rep1' : ''}" data-a="repeat" aria-label="Repetir">${ms(P.repeat === 2 ? 'repeat_one' : 'repeat')}</button></div></div>
-  <div class="tbar"><button data-a="recast" aria-label="Dispositivos">${ms('devices')}</button><button data-a="rate" data-id="${t.id}" class="${r ? 'on' : ''}" aria-label="Calificar">${ms('filter_vintage', !!r)}${r ? r : ''}</button><button data-a="fpmode" data-v="lyrics" class="${fpMode === 'lyrics' ? 'on' : ''}" aria-label="Letra">${ms('lyrics')}</button><button data-a="fpmode" data-v="queue" class="${fpMode === 'queue' ? 'on' : ''}" aria-label="Cola">${ms('format_list_bulleted')}</button></div></div>`
+   <div class="tp"><button class="ib tg${P.shuffle ? ' on' : ''}" data-a="shuffle" aria-label="Aleatorio">${ms('shuffle')}</button><button class="ib cb" data-a="prev" aria-label="Anterior">${ms('skip_previous', 1)}</button>${ppBtn('s64', 'fpPlay')}<button class="ib cb" data-a="next" aria-label="Siguiente">${ms('skip_next', 1)}</button><button class="ib tg${P.repeat ? ' on' : ''}" data-a="repeat" aria-label="Repetir">${ms(P.repeat === 2 ? 'repeat_one' : 'repeat')}</button></div></div>
+  <div class="lyctl">${ppBtn('s44')}<button class="ib cb" data-a="next" aria-label="Siguiente">${ms('skip_next', 1)}</button><div class="wave sm" id="wave2" role="slider" aria-label="Posición"><svg id="wsvg2"></svg><span class="th" id="wth2"></span></div></div>
+  <div class="tbar" style="grid-template-columns:repeat(${tiles.length},1fr)">${tiles.map(tile).join('')}</div>
+  <button class="pclose" data-a="fpmode" data-v="${fpMode}">${ms('close')}${MODE_LBL[fpMode] || 'Cerrar'}</button></div>`
 }
-A.paintFp = () => { const f = $('#fp'); if (!f.classList.contains('open')) return; f.innerHTML = fpHtml(); f.className = 'fp open' + (fpMode ? ' panel ' + fpMode : ''); A.upgradeCovers(f); if (fpMode === 'lyrics') buildLyrics(); if (fpMode === 'queue') buildQueue(); drawWave() };
-A.openFp = () => { if (!P.cur) return; const f = $('#fp'); f.classList.add('open'); A.paintFp(); A.pushLayer(() => { f.classList.remove('open') }) };
+A.paintFp = () => {
+  const f = $('#fp'); if (!f.classList.contains('open')) return; const keep = f.className.match(/\b(opening|trR|trL)\b/g) || [];
+  f.innerHTML = fpHtml(); popFav = 0; f.className = 'fp open' + (fpMode ? ' panel ' + fpMode : '') + (fpEnter ? ' enter' : '') + (keep.length ? ' ' + keep.join(' ') : '') + (P.au.paused ? ' paused' : '');
+  if (fpEnter) { clearTimeout(f._en); f._en = setTimeout(() => f.classList.remove('enter'), 520); fpEnter = 0 }
+  A.upgradeCovers(f); if (fpMode === 'lyrics') buildLyrics(); if (fpMode === 'queue') buildQueue(); if (fpMode === 'people') buildPeople(); drawWave()
+};
+A.openFp = () => { if (!P.cur) return; const f = $('#fp'); f.classList.add('open', 'opening'); A.paintFp(); clearTimeout(f._op); f._op = setTimeout(() => f.classList.remove('opening'), 700); A.pushLayer(() => { f.classList.remove('open', 'opening'); fpMode = ''; f.style.transform = '' }) };
 on('openfp', A.openFp); on('closefp', () => A.popLayer());
-on('fpmode', el => { fpMode = fpMode === el.dataset.v ? '' : el.dataset.v; A.paintFp() });
-function drawWave() {
-  const w = $('#wave'); if (!w) return; const W = w.clientWidth || 300, d = P.au.duration || 0, c = P.au.currentTime || 0, x = d ? c / d * W : 0;
-  let path = ''; const amp = P.au.paused ? 0 : 3.2; for (let i = 0; i <= x; i += 3) path += (i ? 'L' : 'M') + i.toFixed(1) + ' ' + (12 + Math.sin(i / 4 + performance.now() / 260) * amp).toFixed(1);
-  $('#wsvg').innerHTML = `<path class="tr" d="M${Math.min(W, x + 8)} 12 L${W} 12"/>${path ? `<path class="done" d="${path}"/>` : ''}`; $('#wth').style.left = x + 'px'; $('#tc').textContent = fmt(c); $('#td').textContent = fmt(d)
+on('fpmode', el => { fpMode = fpMode === el.dataset.v ? '' : el.dataset.v; fpEnter = 1; A.paintFp() });
+on('fpchat', () => { if (!spotOn()) return; const c = A.spot.code; closeAll(); A.go('spot/' + c); setTimeout(() => { const l = $('#spChatList'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = $('#spMsg'); if (i) i.focus() }, 350) });
+function buildPeople() { const el = $('#qv'); if (!el) return; const S = A.spot; el.innerHTML = `<div class="qh"><h3>En el Spot</h3></div><p class="muted small" style="margin:0 0 10px">${plural((S.people || []).length || 1, 'persona escuchando', 'personas escuchando')}</p>${A.spotPeople ? A.spotPeople() : ''}` }
+A.onSpotPeople = () => { if (fpMode === 'people') buildPeople(); miniId = null; A.paintMini() };
+/* olas de progreso: la grande y la pequeña de las letras */
+function waveInto(w, sv, th, h) {
+  const W = w.clientWidth || 300, d = P.au.duration || 0, c = P.au.currentTime || 0, x = d ? c / d * W : 0, mid = h / 2;
+  let path = ''; const amp = P.au.paused ? 0 : h / 7.5; for (let i = 0; i <= x; i += 3) path += (i ? 'L' : 'M') + i.toFixed(1) + ' ' + (mid + Math.sin(i / 4 + performance.now() / 260) * amp).toFixed(1);
+  sv.innerHTML = `<path class="tr" d="M${Math.min(W, x + 8)} ${mid} L${W} ${mid}"/>${path ? `<path class="done" d="${path}"/>` : ''}`; th.style.left = x + 'px'
 }
-(function waveLoop() { if ($('#fp').classList.contains('open') && !fpMode) drawWave(); requestAnimationFrame(waveLoop) })();
-function seekFrom(e) { const w = $('#wave'); const r = w.getBoundingClientRect(); const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); if (P.au.duration) P.au.currentTime = x * P.au.duration }
-document.addEventListener('pointerdown', e => { if (e.target.closest('#wave')) { seekFrom(e); const mv = ev => seekFrom(ev); const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up) }; addEventListener('pointermove', mv); addEventListener('pointerup', up) } });
+function drawWave() {
+  const w = $('#wave'), w2 = $('#wave2'); if (!w) return; const d = P.au.duration || 0, c = P.au.currentTime || 0;
+  if (fpMode === 'lyrics') { if (w2) waveInto(w2, $('#wsvg2'), $('#wth2'), 20) } else waveInto(w, $('#wsvg'), $('#wth'), 24);
+  $('#tc').textContent = fmt(c); $('#td').textContent = fmt(d)
+}
+(function waveLoop() { const f = $('#fp'); if (f && f.classList.contains('open') && fpMode !== 'queue' && fpMode !== 'people' && !document.hidden) drawWave(); requestAnimationFrame(waveLoop) })();
+function seekFrom(e, w) { const r = w.getBoundingClientRect(); const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); if (P.au.duration) P.au.currentTime = x * P.au.duration }
+document.addEventListener('pointerdown', e => { const w = e.target.closest('#wave,#wave2'); if (w) { w.classList.add('drag'); seekFrom(e, w); const mv = ev => seekFrom(ev, w); const up = () => { w.classList.remove('drag'); removeEventListener('pointermove', mv); removeEventListener('pointerup', up) }; addEventListener('pointermove', mv); addEventListener('pointerup', up) } });
 document.addEventListener('keydown', e => { if (e.target.id === 'wave') { if (e.key === 'ArrowRight') P.au.currentTime += 5; if (e.key === 'ArrowLeft') P.au.currentTime -= 5 } });
+/* gestos del reproductor: bajar desde arriba o desde la portada lo cierra; deslizar la portada cambia de canción */
+(function fpGestures() {
+  const f = $('#fp'); let x0 = null, y0 = 0, dx = 0, dy = 0, mode = '', onCov = false;
+  f.addEventListener('pointerdown', e => { if (e.target.closest('button,.wave,.ly,.qv,input')) return; const z = e.target.closest('.fph,.bigcov,.meta,.compact'); if (!z) return; onCov = !!e.target.closest('.bigcov'); x0 = e.clientX; y0 = e.clientY; dx = dy = 0; mode = '' });
+  addEventListener('pointermove', e => {
+    if (x0 === null) return; dx = e.clientX - x0; dy = e.clientY - y0;
+    if (!mode && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) mode = Math.abs(dx) > Math.abs(dy) ? (onCov ? 'x' : '') : (dy > 0 ? 'y' : '');
+    if (mode === 'y') { f.style.transition = 'none'; f.style.transform = `translateY(${Math.max(0, dy)}px)`; f.style.borderRadius = Math.min(32, dy / 4) + 'px' }
+    if (mode === 'x') { const b = $('#bigcov'); if (b) { b.style.transition = 'none'; b.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; b.style.opacity = Math.max(.35, 1 - Math.abs(dx) / 400) } }
+  });
+  const end = () => {
+    if (x0 === null) return; x0 = null; if (mode) swallow = Date.now();
+    if (mode === 'y') { f.style.transition = ''; f.style.borderRadius = ''; if (dy > 120) { f.style.transform = ''; A.popLayer() } else f.style.transform = '' }
+    if (mode === 'x') { const b = $('#bigcov'); if (b) { b.style.transition = ''; if (Math.abs(dx) > 80) { b.style.transform = `translateX(${dx > 0 ? 110 : -110}%) rotate(${dx > 0 ? 8 : -8}deg)`; b.style.opacity = '0'; trDir = dx < 0 ? 1 : -1; setTimeout(() => { dx < 0 ? A.next() : (P.au.currentTime = 0, A.prev()) }, 170) } else { b.style.transform = ''; b.style.opacity = '' } } }
+    mode = ''
+  };
+  addEventListener('pointerup', end); addEventListener('pointercancel', end)
+})();
 
 /* letras */
 let LY = [], lyI = -1;
@@ -574,7 +652,7 @@ function syncLyrics(c) {
     const dur = Math.max(.8, Math.min((nx - st) * .94 - .1, tot * .2 + 1.2)), f = Math.max(0, Math.min(1, (c - st) / dur)) * tot;
     let acc = 0; for (const w of ws) { const n = w.textContent.length + 1, pr = Math.max(0, Math.min(1, (f - acc) / n)); acc += n; const v = (pr * 112 - 6).toFixed(1) + '%'; if (w._v !== v) { w._v = v; w.style.setProperty('--p', v) } }
   }
-  if (i === lyI) return; lyI = i; ps.forEach((p, k) => p.classList.toggle('on', k === i));
+  if (i === lyI) return; lyI = i; ps.forEach((p, k) => { p.classList.toggle('on', k === i); p.style.setProperty('--d', Math.min(5, Math.abs(k - (i < 0 ? 0 : i)))) });
   if (i >= 0 && ps[i]) { const el = $('#ly'); el.scrollTo({ top: ps[i].offsetTop - el.clientHeight / 2.6, behavior: 'smooth' }) }
 }
 (function kloop() { try { if (fpMode === 'lyrics' && P.cur && !P.au.paused && !document.hidden && A.ST.karaoke) syncLyrics(P.au.currentTime) } catch (e) { } requestAnimationFrame(kloop) })();
@@ -582,12 +660,18 @@ function deckLyric(c) { const d = $('#deckLyr'); if (!d) return; const t = A.byI
 on('trly', async () => { const t = A.byId(P.cur); if (!t) return; if (A.ST.showTr) { A.ST.showTr = false; A.saveSet(); A.paintFp(); return } if (!A.lyricsOf(t)) { toast('Esta canción no tiene letra todavía'); return } const r = await A.translateLyrics(t); if (r) { A.ST.showTr = true; A.saveSet(); A.paintFp() } });
 on('lyseek', el => { const l = LY[+el.dataset.i]; if (l) P.au.currentTime = l.t });
 A.onLyrics = t => { if (t.id === P.cur && fpMode === 'lyrics') buildLyrics() };
-function buildQueue() { const el = $('#qv'); if (!el) return; setCtx('queue', P.queue.map(A.byId).filter(Boolean)); el.innerHTML = `<div class="qh"><h3>A continuación</h3><button class="btn g" data-a="shufq">${ms('shuffle')}Mezclar todo</button></div><p class="muted small" style="margin:0 0 8px">${plural(Math.max(0, P.queue.length - P.qi - 1), 'canción', 'canciones')} en cola</p>` + P.queue.slice(P.qi).map(id => { const t = A.byId(id); return t ? row(t, 'queue') : '' }).join('') }
-on('shufq', () => { P.queue = [...P.queue.slice(0, P.qi + 1), ...shuffled(P.queue.slice(P.qi + 1))]; buildQueue() });
+function buildQueue() {
+  const el = $('#qv'); if (!el) return; const t = A.byId(P.cur), rest = P.queue.slice(P.qi + 1).map(A.byId).filter(Boolean); setCtx('queue', P.queue.map(A.byId).filter(Boolean));
+  el.innerHTML = `<div class="qh"><h3>Cola <small>${plural(P.queue.length, 'canción', 'canciones')}</small></h3><button class="btn g" data-a="shufq">${ms('shuffle')}Mezclar</button></div>
+   <div class="qchips"><button class="ib${P.shuffle ? ' on' : ''}" data-a="shuffle" aria-label="Aleatorio">${ms('shuffle')}</button><button class="ib${P.repeat ? ' on' : ''}" data-a="repeat" aria-label="Repetir">${ms(P.repeat === 2 ? 'repeat_one' : 'repeat')}</button></div>
+   ${t ? `<div class="qsec">Sonando</div><div class="qnow" data-a="fpmode" data-v="queue">${cov(t)}<span class="eqz${P.au.paused ? '' : ' on'}"><i></i><i></i><i></i></span><div class="t"><b>${esc(t.name)}</b><span>${esc(t.artist)} · ${esc(t.album || '')}</span></div><span class="end">${fmt(t.dur)}</span></div>` : ''}
+   <div class="qsec">A continuación <small>${plural(rest.length, 'canción en cola', 'canciones en cola')}</small></div><div class="qfrom">De ${esc(P.from.replace(/^Álbum · /, ''))}</div>` + rest.map(x => row(x, 'queue')).join('') + (rest.length ? '' : '<p class="muted small" style="text-align:center;margin:20px 0">No hay más canciones en la cola</p>')
+}
+on('shufq', () => { P.queue = [...P.queue.slice(0, P.qi + 1), ...shuffled(P.queue.slice(P.qi + 1))]; buildQueue(); const q = $('#qv'); if (q) { q.classList.remove('shake'); void q.offsetWidth; q.classList.add('shake') } });
 
 A.onTime = c => { A.updProg(c); if (fpMode === 'lyrics') syncLyrics(c); deckLyric(c) };
-A.onPlayState = () => { A.paintMini(); const playing = !P.au.paused; $$('.ck[data-a="toggle"],.ck[data-a="resume"]').forEach(b => { b.classList.toggle('on', playing); const i = b.querySelector('.ms'); if (i) i.textContent = playing ? 'pause' : 'play_arrow' }); const tt = $('#tt'); if (tt) tt.classList.toggle('spin', playing); const lb = $('#deck .lbl'); if (lb) lb.innerHTML = playing ? ms('equalizer') + 'Sonando ahora' : ms('more_horiz') + 'Continuar escuchando' };
-A.onTrack = () => { A.paintMini(); A.paintFp(); const { v } = A.route(); if (v === 'inicio') { const d = $('#deck'); if (d) { d.outerHTML = deck(); A.upgradeCovers() } } $$('.li[data-id]').forEach(r => r.classList.toggle('on', r.dataset.id === P.cur)) };
+A.onPlayState = () => { A.paintMini(); const playing = !P.au.paused; const fp = $('#fp'); if (fp) fp.classList.toggle('paused', !playing); $$('.pp[data-a="toggle"]').forEach(b => { b.classList.toggle('on', playing); b.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir'); const i = b.querySelector('.ms'); if (i && i.textContent !== (playing ? 'pause' : 'play_arrow')) { i.textContent = playing ? 'pause' : 'play_arrow'; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump') } }); $$('.eqz').forEach(x => x.classList.toggle('on', playing)); $$('.ck[data-a="toggle"],.ck[data-a="resume"]').forEach(b => { b.classList.toggle('on', playing); const i = b.querySelector('.ms'); if (i) i.textContent = playing ? 'pause' : 'play_arrow' }); const tt = $('#tt'); if (tt) tt.classList.toggle('spin', playing); const lb = $('#deck .lbl'); if (lb) lb.innerHTML = playing ? ms('equalizer') + 'Sonando ahora' : ms('more_horiz') + 'Continuar escuchando' };
+A.onTrack = () => { A.paintMini(); const fp = $('#fp'); if (fp && fp.classList.contains('open')) { fp.classList.remove('trR', 'trL'); fp.classList.add(trDir < 0 ? 'trL' : 'trR'); clearTimeout(fp._tr); fp._tr = setTimeout(() => fp.classList.remove('trR', 'trL'), 520) } A.paintFp(); trDir = 0; const { v } = A.route(); if (v === 'inicio') { const d = $('#deck'); if (d) { d.outerHTML = deck(); A.upgradeCovers() } } $$('.li[data-id]').forEach(r => r.classList.toggle('on', r.dataset.id === P.cur)) };
 
 /* ---------- hojas ---------- */
 A.sheet = (html, opts = {}) => {
@@ -683,10 +767,10 @@ on('resume', el => { const id = el.dataset.id; const ids = A.tracks.map(t => t.i
 on('ctxmenu', el => { const ids = A.ctx[el.dataset.ctx] || []; A.sheet(`<div class="grab"></div><button class="mi" data-a="ctxq" data-ctx="${el.dataset.ctx}">${ms('queue_music')}Agregar todo a la cola</button><button class="mi" data-a="ctxlist" data-ctx="${el.dataset.ctx}">${ms('playlist_add')}Guardar como playlist</button>`, { head: false }) });
 on('ctxq', el => { P.queue.push(...(A.ctx[el.dataset.ctx] || [])); A.popLayer(); toast('Agregadas a la cola') });
 on('ctxlist', el => { const ids = A.ctx[el.dataset.ctx] || []; A.LISTS.unshift({ id: 'l' + Date.now().toString(36), name: 'Nueva playlist', ids: [...ids] }); A.saveLists(); A.popLayer(); toast('Playlist creada') });
-on('toggle', A.toggle); on('next', A.next); on('prev', A.prev);
+on('toggle', A.toggle); on('next', () => { trDir = 1; A.next() }); on('prev', () => { trDir = -1; A.prev() });
 on('shuffle', () => { P.shuffle = !P.shuffle; if (P.shuffle && P.queue.length) P.queue = [...P.queue.slice(0, P.qi + 1), ...shuffled(P.queue.slice(P.qi + 1))]; toast(P.shuffle ? 'Aleatorio activado' : 'Aleatorio desactivado'); A.paintFp() });
 on('repeat', () => { P.repeat = (P.repeat + 1) % 3; toast(['Sin repetir', 'Repetir todo', 'Repetir esta canción'][P.repeat]); A.paintFp() });
-on('fav', el => { const id = el.dataset.id, m = A.meta(id); m.fav = !m.fav; A.saveMeta(); toast(m.fav ? 'Agregada a Me gusta' : 'Quitada de Me gusta'); if (el.dataset.close) A.popLayer(); A.paintFp(); if (A.route().v !== 'inicio') A.render() });
+on('fav', el => { const id = el.dataset.id, m = A.meta(id); m.fav = !m.fav; popFav = m.fav ? 1 : 0; A.saveMeta(); toast(m.fav ? 'Agregada a Me gusta' : 'Quitada de Me gusta'); if (el.dataset.close) A.popLayer(); A.paintFp(); if (A.route().v !== 'inicio') A.render() });
 on('noop', () => { });
 on('import', () => $('#fIn').click());
 on('import-dir', () => $('#dIn').click());
@@ -1011,7 +1095,7 @@ on('copyinv', async el => { try { if (navigator.share) await navigator.share({ t
 
 /* ---------- INFORMACIÓN ---------- */
 V.info = () => top({ back: 1 }) + `<h1 class="h1">Información</h1><section class="card" style="background:linear-gradient(160deg,var(--pcl),var(--pc));color:var(--onpc);margin-top:10px"><div style="display:flex;gap:14px;align-items:center">${A.logo(72, '#fff', 'var(--pc)')}<div><div style="font-family:'Great Vibes',cursive;font-size:46px;line-height:1">aeffy</div><span class="lock" style="background:rgba(0,0,0,.25);color:#fff">Versión 1.0</span> <span class="lock" style="background:var(--p);color:var(--onp)">Beta</span></div></div><p style="opacity:.85">Estás al día</p><button class="btn t" data-a="checkupd">${ms('sync')}Buscar actualizaciones</button></section>
-  <div class="sg">Creadora</div><section class="card" style="display:flex;gap:14px;align-items:center"><span class="avatar" style="width:56px;height:56px">${shp('flower')}<b style="color:var(--onp)">M</b></span><div><b style="font-family:var(--hf);font-size:18px">Mefi</b><div class="muted small">Creadora y desarrolladora de aeffy</div></div></section>
+  <div class="sg">Creadora</div><section class="card" style="display:flex;gap:14px;align-items:center"><span class="avatar" style="width:56px;height:56px">${shp('flower')}<b style="color:var(--onp)">M</b></span><div><b style="font-family:var(--hf);font-size:18px">Meffy</b><div class="muted small">Creadora y desarrolladora de aeffy</div></div></section>
   <p class="muted small" style="text-align:center;margin-top:24px">Hecho con cariño para quien todavía guarda su música.</p>`;
 on('checkupd', async () => { try { const r = await navigator.serviceWorker?.getRegistration(); if (r) { await r.update(); toast('Estás en la última versión') } else toast('Estás en la última versión') } catch (e) { toast('Estás en la última versión') } });
 
@@ -1074,7 +1158,7 @@ const SUB = {
    <div class="sg">Capacidad</div><div class="sgrp">${item('groups', 'Hasta ' + A.ST.spotPeople + ' personas', 'Cuántas personas caben en tus Spots, contándote.', `<select data-set="spotPeople" style="background:var(--s3);border:0;border-radius:10px;height:36px;padding:0 10px">${[2, 3, 4, ...(A.can('spots_12') ? [6, 8, 10, 12] : [])].map(v => `<option${+A.ST.spotPeople === v ? ' selected' : ''}>${v}</option>`).join('')}</select>`)}</div>
    <div class="sg">Permisos</div><div class="sgrp">${item('', 'Solo usuarios registrados', 'Los invitados entran con su cuenta de aeffy.', sw('spotOnlyUsers', A.ST.spotOnlyUsers))}${item('', 'Los invitados pueden controlar la reproducción', 'Pausar, saltar y volver atrás.', sw('spotControl', A.ST.spotControl))}</div>
    <div class="sg">Cola de los Spots que creas</div><div class="sgrp">${item('', 'Reglas inteligentes', 'Las canciones se turnan entre las personas del Spot.', sw('smartQueue', A.ST.smartQueue))}</div>`,
-  recast: () => head('aeffy Recast') + `<div class="sg">Este dispositivo</div><div class="sgrp">${item('cast', 'Usar aeffy Recast', 'Controla aeffy desde tus otros dispositivos con la misma cuenta, y pasa la música de uno a otro.', sw('recast', A.ST.recast !== false))}<div style="padding:0 16px 14px"><label class="fld"><small>Nombre de este dispositivo</small><input id="devName" value="${esc(localStorage.getItem('ae_devname') || '')}" placeholder="Ej.: Teléfono de Mefi"></label></div></div>`,
+  recast: () => head('aeffy Recast') + `<div class="sg">Este dispositivo</div><div class="sgrp">${item('cast', 'Usar aeffy Recast', 'Controla aeffy desde tus otros dispositivos con la misma cuenta, y pasa la música de uno a otro.', sw('recast', A.ST.recast !== false))}<div style="padding:0 16px 14px"><label class="fld"><small>Nombre de este dispositivo</small><input id="devName" value="${esc(localStorage.getItem('ae_devname') || '')}" placeholder="Ej.: Teléfono de Meffy"></label></div></div>`,
   copias: () => head('Copias e historial') + `<div class="sg">Copias de seguridad</div><div class="sgrp"><div class="si"><span class="t"><span>Tu historial, reproducciones, favoritos, calificaciones y playlists viven en este teléfono. Una copia los guarda en un archivo para recuperarlos si cambias de teléfono. Tu música no se copia.</span></span></div><div style="padding:0 16px 14px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-a="backup">${ms('save')}Crear copia ahora</button><button class="btn o" data-a="restore">${ms('upload')}Restaurar una copia…</button></div>${item('', 'Copia automática diaria', 'Última: ' + (localStorage.getItem('ae_lastbk') || 'nunca'), sw('backupAuto', A.ST.backupAuto))}</div>
    <div class="sg">Importar tu historial ${lock('history_import')}</div><div class="sgrp"><div class="si"><span class="t"><span>Trae lo que escuchaste en otros sitios: tus estadísticas y tus mixes tendrán en cuenta años pasados. Todo se procesa en tu teléfono.</span></span></div>${item('csv', 'Archivo CSV', 'Una fila por escucha, con columnas de fecha, artista y canción (álbum y duración, si los tienes).', `<button class="btn t" data-a="csv">Importar</button>`)}${item('', 'Spotify', 'Pide tus datos en Spotify → Privacidad → «Historial de reproducción ampliado» y sube los JSON.', `<button class="btn t" data-a="spjson">Importar</button>`)}</div>`
 };
@@ -1375,7 +1459,7 @@ function leave() {
   clearInterval(S.timer); S.peers.forEach(pc => pc.close()); S.peers.clear();
   if (S.ch) { try { S.ch.untrack(); A.sb().removeChannel(S.ch) } catch (e) { } }
   const a = $('#spotAudio'); if (a) { a.srcObject = null; a.remove() }
-  Object.assign(S, { role: null, code: null, ch: null, people: [], state: null, meta: null, vote: null, guestPc: null })
+  Object.assign(S, { role: null, code: null, ch: null, people: [], state: null, meta: null, vote: null, guestPc: null }); A.onSpotPeople && A.onSpotPeople()
 }
 
 /* --- invitado --- */
@@ -1413,7 +1497,7 @@ function join(code, info) {
   const sb = A.sb(); const key = myKey();
   const ch = S.ch = sb.channel('aeffy-spot-' + code, { config: { broadcast: { self: false }, presence: { key } } });
   ch.on('presence', { event: 'sync' }, () => {
-    const st = ch.presenceState(); S.people = Object.entries(st).map(([k, v]) => ({ key: k, ...(v[0] || {}) })).sort((a, b) => (b.host ? 1 : 0) - (a.host ? 1 : 0) || (a.at || 0) - (b.at || 0));
+    const st = ch.presenceState(); S.people = Object.entries(st).map(([k, v]) => ({ key: k, ...(v[0] || {}) })).sort((a, b) => (b.host ? 1 : 0) - (a.host ? 1 : 0) || (a.at || 0) - (b.at || 0)); A.onSpotPeople && A.onSpotPeople();
     if (S.role === 'host') {
       const guests = S.people.filter(x => !x.host); const max = S.meta.max_people || 4;
       guests.forEach((g, i) => { if (i + 1 >= max) { send('full', { to: g.key }); return } if (!S.peers.has(g.key)) offerTo(g.key) });
@@ -1461,6 +1545,7 @@ on('sp-joinbtn', el => { const n = ($('#spName') || {}).value?.trim() || A.me?.d
 document.addEventListener('submit', e => { if (e.target.id === 'spChat') { e.preventDefault(); const i = $('#spMsg'); const t = i.value.trim(); if (!t) return; const m = { n: A.me?.display_name || localStorage.getItem('ae_spotname') || 'Invitado', t: t.slice(0, 280), at: Date.now() }; S.chat.push(m); send('chat', m); i.value = ''; A.spotPaint(true) } });
 
 /* --- pantalla Spots --- */
+A.spotPeople = () => people();
 function people() { const max = S.meta?.max_people || 4; const L = S.people; return `<div class="people">${L.map(p => `<div class="p">${av(p.name)}<div class="t"><b>${esc(p.name)}</b><span class="muted small">${p.host ? 'Anfitriona' : p.app === 'aeffy' ? 'Desde aeffy' : 'Desde el navegador'}${p.key === myKey() ? ' · tú' : ''}</span></div>${S.role === 'host' && !p.host ? `<span class="small muted">${S.peers.get(p.key)?.connectionState === 'connected' ? ms('graphic_eq') : '…'}</span>` : ''}</div>`).join('')}${L.length < max ? `<div class="p"><i class="pav free">${ms('person_add')}</i><span class="muted">${max - L.length} ${max - L.length === 1 ? 'plaza libre' : 'plazas libres'}</span></div>` : ''}</div>` }
 function chatBox() { return `<section class="card" style="margin-top:12px"><h3 style="margin-bottom:8px">Chat</h3><div class="chat" id="spChatList">${S.chat.map(m => `<div class="msg">${av(m.n, 28)}<div><b>${esc(m.n)}</b><p>${esc(m.t)}</p></div></div>`).join('') || '<p class="muted small">Saluda a la gente del Spot.</p>'}</div><form id="spChat" class="search" style="margin:10px 0 0"><input id="spMsg" maxlength="280" placeholder="Escribe un mensaje" autocomplete="off"><button class="ib" aria-label="Enviar">${ms('send')}</button></form><div class="row2" style="margin-top:10px">${['favorite', 'local_fire_department', 'celebration', 'music_note', 'sentiment_very_satisfied'].map(i => `<button class="ib t" data-a="sp-react" data-v="${i}" aria-label="Reaccionar">${ms(i, 1)}</button>`).join('')}</div></section>` }
 function voteBox() { if (!S.vote) return ''; const vs = Object.values(S.votes); const avg = vs.length ? (vs.reduce((a, b) => a + b.value, 0) / vs.length) : 0; return `<section class="card" style="margin-top:12px;background:var(--pc);color:var(--onpc)"><div class="label" style="color:inherit">${ms('how_to_vote')}Votación</div><b style="font-size:17px">${esc(S.vote.title)}</b><div class="small" style="opacity:.85">${vs.length} ${vs.length === 1 ? 'voto' : 'votos'}${vs.length ? ' · media ' + avg.toFixed(1).replace('.', ',') + ' de 10' : ''}</div>${!S.votes[myKey()] ? `<button class="btn" style="margin-top:10px" data-a="sp-revote">Votar</button>` : ''}</section>` }
@@ -2067,7 +2152,7 @@ function autoBackup() { const k = A.dkey(new Date()); if (localStorage.getItem('
 {
 const { $, esc, ms, toast, P, on } = A;
 const N = window.AeffyNative;
-A.BUILD = 27;
+A.BUILD = 28;
 A.native = !!N;
 if (N) {
   try { localStorage.setItem('ae_inapp', '1') } catch (e) { }
