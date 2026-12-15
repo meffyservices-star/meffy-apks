@@ -6,6 +6,7 @@ A.PAGES.tablero = 'Vision boards';
 const sheet = (t, h, cb) => openSheet(t, h, sh => { sh.addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) { ev.stopPropagation(); ACT[b.dataset.act](b, ev); } }); cb && cb(sh); });
 const W = () => A.WASHI || {};
 const BGS = [
+  ['corcho', 'Corcho', 'radial-gradient(rgba(96,58,24,.38) 1.3px,transparent 1.9px) 0 0/9px 9px,radial-gradient(rgba(255,232,186,.42) 1px,transparent 1.7px) 4px 5px/13px 13px,radial-gradient(rgba(84,48,20,.28) 1.6px,transparent 2.2px) 7px 2px/17px 17px,radial-gradient(circle at 30% 20%,#d6a96f,#c28f55 70%)'],
   ['rosa', 'Cuadros rosa', 'repeating-linear-gradient(0deg,rgba(255,160,195,.5) 0 11px,transparent 11px 22px),repeating-linear-gradient(90deg,rgba(255,160,195,.5) 0 11px,transparent 11px 22px),#fff'],
   ['lunares', 'Lunares', 'radial-gradient(#3a2a2a 1.7px,transparent 2.2px) 0 0/17px 17px,#fff8e6'],
   ['kraft', 'Kraft', 'radial-gradient(rgba(120,80,40,.12) 1px,transparent 1.5px) 0 0/7px 7px,#e6c99c'],
@@ -20,7 +21,7 @@ const BGS = [
 const bgCss = k => (BGS.find(b => b[0] === k) || BGS[0])[2];
 const INK = ['#5a3a3a', '#e0709a', '#3f8fd9', '#3fa56a', '#f0a030', '#8a5cd6', '#ffffff', '#222222'];
 const FRAMES = [['pola', 'Polaroid'], ['plain', 'Simple'], ['round', 'Redonda'], ['heart', 'Corazón'], ['torn', 'Rasgada'], ['stamp', 'Sello'], ['tape', 'Con cinta']];
-const TXTS = [['ransom', 'Recortes'], ['hand', 'A mano'], ['badge', 'Medalla'], ['label', 'Etiqueta'], ['bold', 'Gigante'], ['note', 'Notita'], ['cloud', 'Nubecita'], ['marker', 'Marcador']];
+const TXTS = [['ransom', 'Recortes'], ['hand', 'A mano'], ['badge', 'Medalla'], ['label', 'Etiqueta'], ['bold', 'Gigante'], ['note', 'Notita'], ['cloud', 'Nubecita'], ['marker', 'Marcador'], ['papel', 'Hoja a mano'], ['postit', 'Post-it']];
 const STK = ['corazon_rosa', 'estrellita', 'brillito', 'mariposa', 'nube', 'regalo_cerrado', 'flower', 'foco', 'trofeo', 'fuego', 'casita', 'billetera', 'coffee', 'laptop', 'music', 'book', 'paw', 'alitas', 'brote', 'campanita', 'gota', 'zzz', 'bolsa', 'hormiga', 'sobre_ic', 'plan_ic', 'pic', 'star', 'heart', 'gochi'].filter(n => Pix.has && Pix.has(n));
 // ---------- datos ----------
 function V() {
@@ -82,6 +83,8 @@ function textHTML(it) {
   if (it.st === 'bold') return `<div class="vt-bold" style="font-size:${Math.min(it.w * .2, 1.7 * it.w / Math.max(4, (it.txt || '').length)).toFixed(2)}cqw;color:${ink}">${t}</div>`;
   if (it.st === 'note') return `<div class="vt-note" style="font-size:${fs}"><i class="vt-tp"></i><span style="color:${ink === '#ffffff' ? '#5a3a3a' : ink}">${t}</span></div>`;
   if (it.st === 'cloud') return `<div class="vt-cloud" style="font-size:${fs};color:${ink === '#ffffff' ? '#5a3a3a' : ink}">${t}</div>`;
+  if (it.st === 'papel') return `<div class="vt-papel" style="font-size:${(it.w * .15).toFixed(2)}cqw;color:${ink === '#ffffff' ? '#5a3a3a' : ink}">${t}</div>`;
+  if (it.st === 'postit') return `<div class="vt-postit" style="font-size:${(it.w * .16).toFixed(2)}cqw;color:${ink === '#ffffff' ? '#5a3a3a' : ink}">${t}</div>`;
   return `<div class="vt-marker" style="font-size:${(it.w * .16).toFixed(2)}cqw;color:${ink}"><span>${t}</span></div>`;
 }
 const camera = () => `<div class="vp-empty"><img class="pixel" alt="" src="${spr(Pix.has('pic') ? 'pic' : 'estrellita', 3)}"><small>Tu foto</small></div>`;
@@ -95,15 +98,24 @@ function itemInner(it) {
   if (it.t === 'goal') { const g = (S.fin.goals || []).find(x => x.id === it.goal); if (!g) return `<div class="vgoal"><b>Meta</b><small>Elige una meta</small></div>`; const pc = g.target ? Math.min(100, Math.round(g.saved / g.target * 100)) : 0; return `<div class="vgoal"><b>${esc(g.name)}</b><span class="vg-bar"><i style="width:${pc}%"></i></span><small>${pc}% · faltan ${A.money(Math.max(0, g.target - g.saved))}</small></div>`; }
   return '';
 }
-const itemHTML = it => `<div class="vbi t-${it.t} ${edit && sel === it.id ? 'sel' : ''}" data-id="${it.id}" style="left:${it.x}%;top:${it.y}%;width:${it.w}%;z-index:${it.z || 1};transform:rotate(${it.r || 0}deg)">${itemInner(it)}${edit && sel === it.id ? '<span class="vb-h" data-h="1"></span>' : ''}</div>`;
-const boardHTML = b => `<div class="vb-board ${edit ? 'edit' : ''}" id="vbBoard" style="background:${bgCss(b.bg)}">${b.items.map(itemHTML).join('')}</div>`;
+const PINC = ['#e8566c', '#4aa3e0', '#f2b134', '#52b788', '#a074e0'];
+const pinHTML = it => it.pin ? `<i class="vpin ${it.pin}" style="--pc:${PINC[hash(it.id || 'x', 1) % PINC.length]}"></i>` : '';
+const itemHTML = it => `<div class="vbi t-${it.t} ${edit && sel === it.id ? 'sel' : ''}" data-id="${it.id}" style="left:${it.x}%;top:${it.y}%;width:${it.w}%;z-index:${it.z || 1};transform:rotate(${it.r || 0}deg)">${itemInner(it)}${pinHTML(it)}${edit && sel === it.id ? '<span class="vb-h" data-h="1"></span>' : ''}</div>`;
+const RATIO = b => b.fmt === 'cel' ? '9/16' : '3/4.3';
+const boardHTML = (b, mini) => `<div class="vb-board ${b.bg === 'corcho' ? 'corcho' : ''} ${edit && !mini ? 'edit' : ''} ${mini ? 'mini' : ''}" ${mini ? '' : 'id="vbBoard"'} style="background:${bgCss(b.bg)};aspect-ratio:${RATIO(b)}">${b.items.map(itemHTML).join('')}</div>`;
 // ---------- pantalla ----------
+let view = 'gal';
+const galleryHTML = () => {
+  const v = V();
+  return `${A.header('tablero')}<div class="vg-hero"><b>Mis vision boards</b><small>${v.boards.length === 1 ? '1 tablero' : v.boards.length + ' tableros'} · toca uno para abrirlo</small></div><div class="vg-grid">${v.boards.map(b => `<button class="vg-card" data-act="vbOpen" data-id="${b.id}"><span class="vg-prev ${b.bg === 'corcho' ? 'corcho' : ''}">${boardHTML(b, true)}</span><span class="vg-name"><b>${esc(b.title)}</b><small>${b.items.length} ${b.items.length === 1 ? 'cosita' : 'cositas'}${b.fmt === 'cel' ? ' · fondo de celular' : ''}</small></span></button>`).join('')}<button class="vg-card vg-new" data-act="vbNew"><span class="vg-prev vg-plus"><img class="pixel" alt="" src="${spr('estrellita', 4)}"><b>Nuevo tablero</b></span></button></div>`;
+};
 A.screens.tablero = () => {
-  A.PAGES.tablero = 'Vision boards'; if (A.pnStyles) A.pnStyles(); const v = V(), b = cur(), it = b.items.find(x => x.id === sel);
-  const bar = !edit ? `<div class="vb-actions"><button class="pl-btn" data-act="vbEdit">Editar tablero</button><button class="pl-btn ghost" data-act="vbSave">Guardar imagen</button></div>`
-    : it ? `<div class="vb-tray sel"><button data-act="vbItemEdit"><b>Cambiar</b></button><button data-act="vbFront"><b>Al frente</b></button><button data-act="vbBack"><b>Atrás</b></button><button data-act="vbDup"><b>Copiar</b></button><button data-act="vbDel" class="red"><b>Borrar</b></button></div><div class="vb-hint">Arrastra para mover. Pellizca o usa la bolita rosa para girar y agrandar.</div>`
+  A.PAGES.tablero = 'Vision boards'; if (A.pnStyles) A.pnStyles(); if (view === 'gal') return galleryHTML();
+  const v = V(), b = cur(), it = b.items.find(x => x.id === sel);
+  const bar = !edit ? `<div class="vb-actions"><button class="pl-btn" data-act="vbEdit">Editar tablero</button><button class="pl-btn ghost" data-act="vbShare">Compartir</button></div><div class="vb-actions two"><button class="pl-btn ghost" data-act="vbSave">Guardar imagen</button><button class="pl-btn ghost" data-act="vbMenu">Ajustes del tablero</button></div>`
+    : it ? `<div class="vb-tray sel"><button data-act="vbItemEdit"><b>Cambiar</b></button><button data-act="vbPin"><span class="vb-pinic"></span><b>Sujetar</b></button><button data-act="vbFront"><b>Al frente</b></button><button data-act="vbBack"><b>Atrás</b></button><button data-act="vbDup"><b>Copiar</b></button><button data-act="vbDel" class="red"><b>Borrar</b></button></div><div class="vb-hint">Arrastra para mover. Pellizca o usa la bolita rosa para girar y agrandar.</div>`
       : `<div class="vb-tray"><button data-act="vbAddPhoto"><img class="pixel" alt="" src="${spr(Pix.has('pic') ? 'pic' : 'estrellita', 2)}"><b>Foto</b></button><button data-act="vbAddText"><span class="vb-ab">Aa</span><b>Texto</b></button><button data-act="vbAddStk"><img class="pixel" alt="" src="${spr('estrellita', 2)}"><b>Sticker</b></button><button data-act="vbAddTape"><span class="vb-tp"></span><b>Cinta</b></button><button data-act="vbAddGoal"><img class="pixel" alt="" src="${spr('trofeo', 2)}"><b>Meta</b></button><button data-act="vbBg"><span class="vb-sw" style="background:${bgCss(b.bg)}"></span><b>Fondo</b></button></div><button class="pl-btn" data-act="vbDone">Listo</button>`;
-  return `${A.header('tablero')}<div class="vb-tabs">${v.boards.map(x => `<button class="vb-tab ${x.id === b.id ? 'on' : ''}" data-act="vbPick" data-id="${x.id}">${esc(x.title)}</button>`).join('')}<button class="vb-tab add" data-act="vbNew">+ Nuevo</button></div>${boardHTML(b)}${bar}${edit ? '' : `<button class="vb-more" data-act="vbMenu">Nombre, fondo y borrar tablero</button>`}`;
+  return `${A.header('tablero')}<div class="vb-top"><button class="vb-back" data-act="vbAll">&lsaquo; Mis tableros</button><b class="vb-ttl">${esc(b.title)}</b></div>${boardHTML(b)}${bar}`;
 };
 A.after.tablero = el => bind(el);
 const rerender = () => { const el = $('#vbBoard'); if (!el) return A.render(); A.render(); };
@@ -137,9 +149,13 @@ function bind(el) {
 }
 // ---------- acciones ----------
 ACT.vbEdit = () => { edit = true; sel = null; A.render(); };
+ACT.vbAll = () => { if (edit) save(); edit = false; sel = null; view = 'gal'; A.render(); window.scrollTo(0, 0); };
+ACT.vbOpen = a => { V().cur = a.dataset.id; edit = false; sel = null; view = 'board'; save(); A.render(); window.scrollTo(0, 0); };
+const PINS = [['pin', 'Chincheta'], ['clip', 'Clip'], ['tape', 'Cinta'], ['', 'Sin nada']];
+ACT.vbPin = () => { const i = getSel(); if (!i) return; const k = PINS.findIndex(p => p[0] === (i.pin || '')), n = PINS[(k + 1) % PINS.length]; i.pin = n[0]; save(); A.render(); toast(n[1]); };
 ACT.vbDone = () => { edit = false; sel = null; save(); A.render(); };
-ACT.vbPick = a => { V().cur = a.dataset.id; sel = null; save(); A.render(); };
-const addIt = o => { const b = cur(); if (b.items.length >= 80) return toast('Tu tablero ya tiene muchas cosas (máximo 80)'); const n = Object.assign({ id: uid(), x: 25 + Math.random() * 30, y: 25 + Math.random() * 30, w: 30, r: Math.round(Math.random() * 10 - 5), z: zmax(b) }, o); b.items.push(n); sel = n.id; save(); A.render(); return n; };
+ACT.vbPick = a => { V().cur = a.dataset.id; sel = null; view = 'board'; save(); A.render(); };
+const addIt = o => { const b = cur(); if (b.items.length >= 80) return toast('Tu tablero ya tiene muchas cosas (máximo 80)'); const n = Object.assign({ id: uid(), x: 25 + Math.random() * 30, y: 25 + Math.random() * 30, w: 30, r: Math.round(Math.random() * 10 - 5), z: zmax(b) }, o); if (n.pin === undefined && (n.t === 'photo' || (n.t === 'text' && (n.st === 'papel' || n.st === 'postit' || n.st === 'note')))) n.pin = n.t === 'photo' ? 'pin' : 'tape'; b.items.push(n); sel = n.id; save(); A.render(); return n; };
 const getSel = () => cur().items.find(x => x.id === sel);
 ACT.vbFront = () => { const i = getSel(); if (i) { i.z = zmax(cur()); save(); A.render(); } };
 ACT.vbBack = () => { const i = getSel(); if (i) { i.z = Math.min(...cur().items.map(x => x.z || 1)) - 1; save(); A.render(); } };
@@ -182,10 +198,11 @@ ACT.vpNew = () => pickPhoto((src, ar) => { const i = getSel(); if (i) { i.img = 
 ACT.vpFr = a => { const i = getSel(); if (i) { i.cap = (gid('vpCap') || {}).value || i.cap; i.fr = a.dataset.k; save(); closeSheet(); A.render(); setTimeout(() => ACT.vbItemEdit(), 60); } };
 ACT.vpOk = () => { const i = getSel(); if (i) { i.cap = gid('vpCap').value; save(); } closeSheet(); A.render(); };
 // tableros
-const TPL = [['vacio', 'En blanco', 'Solo el título'], ['rosa', 'Collage rosa', 'Fotos, notitas y cintas'], ['metas', 'Metas del año', 'Cuatro áreas de tu vida'], ['mood', 'Mi mood', 'Frases grandes y fotos redondas']];
+const TPL = [['corcho', 'Corcho acogedor', 'Fotos con chinchetas y notitas'], ['vacio', 'En blanco', 'Solo el título'], ['rosa', 'Collage rosa', 'Fotos, notitas y cintas'], ['metas', 'Metas del año', 'Cuatro áreas de tu vida'], ['mood', 'Mi mood', 'Frases grandes y fotos redondas']];
 const ph = (img, x, y, w, r, fr) => ({ t: 'photo', img: img ? 'px:' + img : '', ar: 1.1, fr, x, y, w, r }), tx = (txt, st, x, y, w, r, c) => ({ t: 'text', txt, st, x, y, w, r, c: c || 0 }), sp = (v, x, y, w, r) => ({ t: 'spr', v, x, y, w, r }), tp = (k, x, y, w, r) => ({ t: 'tape', k, x, y, w, r }), sv = (k, x, y, w, r) => ({ t: 'svg', k, x, y, w, r }), pp = (k, fr, x, y, w, r, ar) => ({ t: 'paper', k, fr, x, y, w, r, ar: ar || 1.1, z: -5 });
 function tplItems(k, title) {
   const yr = (title.match(/20\d\d/) || [])[0] || String(new Date().getFullYear() + (new Date().getMonth() >= 9 ? 1 : 0)), t0 = title.replace(/20\d\d/, '').trim() || 'Vision board', T = tx(t0.toUpperCase(), 'ransom', 6, 1.5, 88, -2);
+  if (k === 'corcho') return [T, tx(yr, 'badge', 66, 12, 28, 3, 2), ph('sunset', 6, 17, 40, -4, 'pola'), ph('flores', 54, 22, 38, 3, 'pola'), ph('cafe', 8, 45, 36, 2, 'pola'), ph('montana', 50, 49, 42, -3, 'pola'), tx('this is my year', 'papel', 8, 72, 44, -3, 0), tx('menos preocuparme, más disfrutar', 'postit', 54, 74, 38, 3, 0), tx('make art, make money', 'hand', 12, 91, 48, -2, 1), tp('rosa', 30, 40, 22, -14), tp('celeste', 44, 66, 20, 10), sv('corazon', 84, 90, 10, 10), sv('brillo', 44, 14, 9, 6), sp('mariposa', 86, 40, 12, 8)].map((o, i) => (o.t === 'photo' ? { ...o, pin: ['pin', 'clip', 'pin', 'clip'][i % 4] } : (o.t === 'text' && (o.st === 'papel' || o.st === 'postit') ? { ...o, pin: 'pin' } : o)));
   if (k === 'rosa') return [pp('rosa', 'torn', -6, -2, 72, -4, 1.2), pp('amarillo', 'torn', 42, 20, 62, 3, 1.3), pp('blonda', 'doily', -12, 56, 56, 0, 1), pp('kraft', 'torn', 52, 62, 54, -3, 1), T,
     tx(yr, 'badge', 64, 12, 30, 3, 2), ph('sunset', 7, 17, 40, -4, 'pola'), ph('flores', 53, 24, 38, 3, 'plain'), ph('cafe', 9, 47, 30, 2, 'round'), ph('montana', 46, 49, 40, -2, 'tape'),
     tx('YOUNG GIRL WITH BIG GOALS', 'label', 14, 74, 52, -2), tx('make art, make money', 'note', 66, 76, 30, 3, 0), tx('i am my own muse', 'hand', 8, 92, 52, -2, 1),
@@ -199,16 +216,19 @@ function tplItems(k, title) {
   return [T];
 }
 ACT.vbNew = () => sheet('Nuevo vision board', `<div class="sb-form"><label class="f">Nombre<input class="in" id="vnT" maxlength="26" value="Vision board ${new Date().getFullYear() + (new Date().getMonth() >= 10 ? 1 : 0)}"></label><div class="f">¿Con qué empezamos?</div><div class="vb-list">${TPL.map(([k, n, d]) => `<button class="vb-li" data-act="vbCreate" data-k="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>`);
-ACT.vbCreate = a => { const title = (gid('vnT').value || '').trim() || 'Mi tablero', k = a.dataset.k, v = V(), id = 'b' + uid(); v.boards.push({ id, title, bg: { rosa: 'rosa', metas: 'lunares', mood: 'amarillo', vacio: 'cuaderno' }[k], items: tplItems(k, title).map((o, i) => Object.assign({ id: uid(), z: i + 1 }, o)) }); v.cur = id; edit = true; sel = null; save(); closeSheet(); A.render(); };
-ACT.vbMenu = () => { const b = cur(); sheet('Este tablero', `<div class="sb-form"><label class="f">Nombre<input class="in" id="vmT" maxlength="26" value="${esc(b.title)}"></label><button class="pl-btn" data-act="vmOk">Guardar nombre</button><button class="pl-btn ghost" data-act="vbBg">Cambiar fondo</button><button class="pl-btn ghost" data-act="vmDel">Borrar este tablero</button></div>`); };
+ACT.vbCreate = a => { const title = (gid('vnT').value || '').trim() || 'Mi tablero', k = a.dataset.k, v = V(), id = 'b' + uid(); v.boards.push({ id, title, bg: { corcho: 'corcho', rosa: 'rosa', metas: 'lunares', mood: 'amarillo', vacio: 'cuaderno' }[k], items: tplItems(k, title).map((o, i) => Object.assign({ id: uid(), z: i + 1 }, o)) }); v.cur = id; view = 'board'; edit = false; sel = null; save(); closeSheet(); A.render(); window.scrollTo(0, 0); };
+ACT.vbMenu = () => { const b = cur(); sheet('Este tablero', `<div class="sb-form"><label class="f">Nombre<input class="in" id="vmT" maxlength="26" value="${esc(b.title)}"></label><button class="pl-btn" data-act="vmOk">Guardar nombre</button><button class="pl-btn ghost" data-act="vbBg">Cambiar fondo</button><div class="f">Tamaño<div class="vb-chips"><button class="pl-chip ${b.fmt === 'cel' ? '' : 'on'}" data-act="vbFmt" data-k="tab">Tablero</button><button class="pl-chip ${b.fmt === 'cel' ? 'on' : ''}" data-act="vbFmt" data-k="cel">Fondo de celular</button></div></div><button class="pl-btn ghost" data-act="vmDel">Borrar este tablero</button></div>`); };
+ACT.vbFmt = a => { cur().fmt = a.dataset.k; save(); closeSheet(); A.render(); toast(a.dataset.k === 'cel' ? 'Ahora es del tamaño de un fondo de celular' : 'Tamaño de tablero'); };
 ACT.vmOk = () => { const t = gid('vmT').value.trim(); if (t) { cur().title = t; save(); } closeSheet(); A.render(); };
-ACT.vmDel = () => { const v = V(); if (v.boards.length <= 1) { const b = cur(); b.items = []; save(); closeSheet(); return A.render(); } v.boards = v.boards.filter(x => x.id !== v.cur); v.cur = v.boards[0].id; save(); closeSheet(); A.render(); };
+ACT.vmDel = () => { const v = V(); if (v.boards.length <= 1) { const b = cur(); b.items = []; save(); closeSheet(); return A.render(); } v.boards = v.boards.filter(x => x.id !== v.cur); v.cur = v.boards[0].id; view = 'gal'; edit = false; sel = null; save(); closeSheet(); A.render(); };
 // ---------- guardar como imagen ----------
-ACT.vbSave = async () => {
+ACT.vbSave = () => exportBoard('save');
+ACT.vbShare = () => exportBoard('share');
+async function exportBoard(mode) {
   const b = cur(), B = $('#vbBoard'); if (!B) return; const bw = B.clientWidth, bh = B.clientHeight, k = 1080 / bw, cv = document.createElement('canvas'); cv.width = 1080; cv.height = Math.round(bh * k); const g = cv.getContext('2d');
   toast('Preparando imagen…');
   const sw = document.createElement('canvas'); sw.width = 40; sw.height = 40; // fondo: se dibuja el mismo estilo con un div → canvas aproximado
-  const BC = { rosa: '#fff', lunares: '#fff8e6', kraft: '#e6c99c', amarillo: '#ffe989', celeste: '#bfe3f7', cuaderno: '#fffaf0', lila: '#d9c9f5', menta: '#bfead2', cielo: '#cfeeff', durazno: '#ffe3d3' }, bk = b.bg || 'rosa', Wd = cv.width, Hd = cv.height;
+  const BC = { rosa: '#fff', lunares: '#fff8e6', kraft: '#e6c99c', amarillo: '#ffe989', celeste: '#bfe3f7', cuaderno: '#fffaf0', lila: '#d9c9f5', menta: '#bfead2', cielo: '#cfeeff', durazno: '#ffe3d3', corcho: '#c9985e' }, bk = b.bg || 'rosa', Wd = cv.width, Hd = cv.height;
   g.fillStyle = BC[bk] || '#fff'; g.fillRect(0, 0, Wd, Hd);
   if (bk === 'cielo') { const gr = g.createLinearGradient(0, 0, 0, Hd); gr.addColorStop(0, '#aee0ff'); gr.addColorStop(.7, '#e8f7ff'); gr.addColorStop(1, '#fff'); g.fillStyle = gr; g.fillRect(0, 0, Wd, Hd); }
   const dots = (col, step, r) => { g.fillStyle = col; for (let y = step / 2; y < Hd; y += step) for (let x = step / 2; x < Wd; x += step) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
@@ -217,6 +237,7 @@ ACT.vbSave = async () => {
   else if (bk === 'cuaderno') { g.fillStyle = '#f1c9d4'; for (let y = 22 * k; y < Hd; y += 22 * k) g.fillRect(0, y, Wd, Math.max(1, k)); }
   else if (bk === 'menta') { g.fillStyle = 'rgba(255,255,255,.6)'; for (let y = 0; y < Hd; y += 12 * k) g.fillRect(0, y, Wd, Math.max(1, k)); for (let x = 0; x < Wd; x += 12 * k) g.fillRect(x, 0, Math.max(1, k), Hd); }
   else if (bk === 'kraft') dots('rgba(120,80,40,.12)', 7 * k, 1 * k);
+  else if (bk === 'corcho') { dots('rgba(96,58,24,.38)', 9 * k, 1.3 * k); dots('rgba(255,232,186,.42)', 13 * k, 1 * k); dots('rgba(84,48,20,.28)', 17 * k, 1.6 * k); }
   const load = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
   for (const it of b.items.slice().sort((a, c) => (a.z || 1) - (c.z || 1))) {
     const n = B.querySelector(`[data-id="${it.id}"]`); if (!n) continue; const x = it.x / 100 * bw * k, y = it.y / 100 * bh * k, w = n.offsetWidth * k, h = n.offsetHeight * k;
@@ -227,12 +248,14 @@ ACT.vbSave = async () => {
     else if (it.t === 'spr') { const im = await load(spr(it.v, 6)); if (im) { g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, w, h); } }
     else if (it.t === 'tape') { const w2 = W()[it.k] || {}; g.fillStyle = '#ffc9dc'; g.globalAlpha = .9; g.fillRect(0, 0, w, h); g.globalAlpha = 1; void w2; }
     else if (it.t === 'text' && it.st === 'ransom') { const fz = parseFloat(getComputedStyle(n.firstElementChild).fontSize) * k; g.textBaseline = 'middle'; const words = (it.txt || '').split(' '); let off = 0, cx = 0, cy = fz * .7; const lw = []; g.font = `700 ${fz}px Georgia,serif`; const line = []; words.forEach(wd => { const ww = [...wd].length * fz * .8; if (cx + ww > w && cx > 0) { cx = 0; cy += fz * 1.4; } [...wd].forEach((ch, j) => { const h = hash(it.txt, off + j), p = RB[h % RB.length]; g.save(); g.translate(cx + fz * .4, cy); g.rotate((((h >> 5) % 9) - 4) * Math.PI / 180); g.fillStyle = p[0]; g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 3; g.fillRect(-fz * .4, -fz * .55, fz * .8, fz * 1.1); g.shadowBlur = 0; g.fillStyle = p[1]; g.textAlign = 'center'; g.font = `${(h >> 9) % 2 ? 800 : 500} ${fz}px ${RF[(h >> 3) % RF.length]}`; g.fillText(ch, 0, 0); g.restore(); cx += fz * .86; }); off += [...wd].length + 1; cx += fz * .4; }); void lw; void line; }
-    else if (it.t === 'text') { const ink = INK[it.c || 0]; g.textAlign = 'center'; g.textBaseline = 'middle'; const fsz = n.firstElementChild ? parseFloat(getComputedStyle(n.firstElementChild).fontSize) * k : 30; g.font = `800 ${fsz}px Fredoka,Nunito,sans-serif`; if (it.st === 'label' || it.st === 'note' || it.st === 'cloud') { g.fillStyle = it.st === 'note' ? '#ffd1e0' : '#fff'; g.fillRect(0, 0, w, h); } g.fillStyle = it.st === 'ransom' ? '#5a3a3a' : ink; const words = (it.txt || '').split(' '); let line = '', ly = fsz; const lines = []; words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > w * .95 && line) { lines.push(line); line = wd; } else line = t; }); lines.push(line); const th = lines.length * fsz * 1.15; lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 - th / 2 + (i + .6) * fsz * 1.15)); void ly; }
+    else if (it.t === 'text') { const ink = INK[it.c || 0]; g.textAlign = 'center'; g.textBaseline = 'middle'; const fsz = n.firstElementChild ? parseFloat(getComputedStyle(n.firstElementChild).fontSize) * k : 30; g.font = `800 ${fsz}px Fredoka,Nunito,sans-serif`; if (it.st === 'label' || it.st === 'note' || it.st === 'cloud' || it.st === 'papel' || it.st === 'postit') { g.fillStyle = it.st === 'note' ? '#ffd1e0' : it.st === 'postit' ? '#fff08a' : it.st === 'papel' ? '#fffdf5' : '#fff'; g.shadowColor = 'rgba(0,0,0,.22)'; g.shadowBlur = 6; g.fillRect(0, 0, w, h); g.shadowBlur = 0; } g.fillStyle = it.st === 'ransom' ? '#5a3a3a' : ink; const words = (it.txt || '').split(' '); let line = '', ly = fsz; const lines = []; words.forEach(wd => { const t = line ? line + ' ' + wd : wd; if (g.measureText(t).width > w * .95 && line) { lines.push(line); line = wd; } else line = t; }); lines.push(line); const th = lines.length * fsz * 1.15; lines.forEach((l, i) => g.fillText(l, w / 2, h / 2 - th / 2 + (i + .6) * fsz * 1.15)); void ly; }
     else if (it.t === 'goal') { g.fillStyle = '#fffdf3'; g.fillRect(0, 0, w, h); g.fillStyle = '#5a3a3a'; g.font = `800 ${w * .09}px Nunito,sans-serif`; g.textAlign = 'left'; const gl = (S.fin.goals || []).find(x => x.id === it.goal); g.fillText(gl ? gl.name : 'Meta', w * .06, h * .4); const pc = gl && gl.target ? Math.min(1, gl.saved / gl.target) : 0; g.fillStyle = '#ecdcc0'; g.fillRect(w * .06, h * .55, w * .88, h * .14); g.fillStyle = '#e0709a'; g.fillRect(w * .06, h * .55, w * .88 * pc, h * .14); }
+    if (it.pin) { const pc = PINC[hash(it.id || 'x', 1) % PINC.length]; if (it.pin === 'pin') { const r = w * .07; g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 5; g.fillStyle = pc; g.beginPath(); g.arc(w / 2, 0, r, 0, 7); g.fill(); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.arc(w / 2 - r * .3, -r * .3, r * .28, 0, 7); g.fill(); } else if (it.pin === 'clip') { g.strokeStyle = '#8f95a0'; g.lineWidth = Math.max(2, w * .016); g.beginPath(); g.roundRect ? g.roundRect(w / 2 - w * .028, -w * .09, w * .056, w * .15, w * .028) : g.rect(w / 2 - w * .028, -w * .09, w * .056, w * .15); g.stroke(); } else if (it.pin === 'tape') { g.save(); g.translate(w / 2, 0); g.rotate(-.07); g.globalAlpha = .88; g.fillStyle = '#ffc4d6'; g.fillRect(-w * .2, -w * .035, w * .4, w * .07); g.restore(); } }
     g.restore();
   }
-  cv.toBlob(bl => { if (!bl) return toast('No se pudo crear la imagen'); const u = URL.createObjectURL(bl), l = document.createElement('a'); l.href = u; l.download = (b.title || 'vision-board') + '.png'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Imagen guardada'); }, 'image/png');
-};
+  const done = bl => { const u = URL.createObjectURL(bl), l = document.createElement('a'); l.href = u; l.download = (b.title || 'vision-board') + '.png'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Imagen guardada'); };
+  cv.toBlob(async bl => { if (!bl) return toast('No se pudo crear la imagen'); if (mode === 'share') { try { const f = new File([bl], (b.title || 'vision-board') + '.png', { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: b.title || 'Mi vision board' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } } done(bl); }, 'image/png');
+}
 // salir del modo editar al cambiar de pantalla
-const go0 = A.go; A.go = function (...x) { if (edit && x[0] !== 'tablero') { edit = false; sel = null; } return go0.apply(this, x); };
+document.addEventListener('click', ev => { const g = ev.target.closest && ev.target.closest('[data-go]'); if (!g) return; if (g.dataset.go === 'tablero') { view = 'gal'; edit = false; sel = null; } else if (edit) { edit = false; sel = null; } }, true);
 })();

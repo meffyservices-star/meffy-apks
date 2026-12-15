@@ -32,6 +32,7 @@ Ojo: los arreglos de `FIX` (en `index.html`) y de `offline.js` buscan textos exa
   - **v64**: "Borrar ejemplos" ahora también quita los saldos y presupuestos de ejemplo que no hayas editado (también para quien ya los había borrado).
   - **v65**: se quitaron los Retos; Tarrito compartido rediseñado (tarritos de cristal con monedas, etiquetas, repisa) y Cuentas como recibo; fotos de perfil de tus amistades en ambos.
   - **v66 – Personalizar** (`config.js`): nueva pantalla en Más para mostrar u ocultar secciones del menú, cada juego, las cosas del cuarto (misiones, paseos, mariposas, burbujas) y la guía "Primeros pasitos".
+- v127: Vision boards con galería propia (Más → Crear → Vision boards): todos tus tableros como tarjetas, estilo corcho acogedor con marco de madera, chinchetas, clips y cinta, hojas a mano y post-its, plantilla Corcho acogedor, tamaño Fondo de celular (9:16), Compartir y Guardar imagen.
 - v126: el resumen del año en historias ahora sale solo desde el 28 de diciembre (antes solo del 1 al 10 de enero); sale una vez por año.
 - v125: Seleccionar y borrar varios también dentro de cada cuenta de la Billetera.
 - v124: Movimientos: botón Seleccionar para elegir varios (uno por uno o Todos los de la lista/filtro) y borrarlos juntos; los saldos se ajustan solos. Los de préstamos y cuotas se borran desde su sección.
