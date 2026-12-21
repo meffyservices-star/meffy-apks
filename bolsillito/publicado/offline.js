@@ -82,12 +82,23 @@ window.__offline = function (Store) {
     var b = this.base()[id];
     var cur = await withTimeout(this.sb.from('user_docs').select('updated_at').eq('user_id', this.uid).eq('doc_id', id).maybeSingle(), 8000);
     if (cur.error) throw cur.error;
-    /* sin recargar: lo que guardas aquí manda */
+    // No sobrescribir una versión remota desconocida.
+    if (cur.data ? (!b || at(cur.data.updated_at) !== b.at) : !!b) {
+      this.setStatus('error', 'Hay cambios en otro dispositivo. Cierra y vuelve a abrir para sincronizar.');
+      return 'hold';
+    }
     var body = JSON.parse(JSON.stringify(this.docs[id] || {})); var when = new Date().toISOString();
-    var r = await withTimeout(this.sb.from('user_docs').upsert({ user_id: this.uid, doc_id: id, body: body, updated_at: when }), 12000);
+    var q = this.sb.from('user_docs');
+    var r = await withTimeout(cur.data
+      ? q.update({ body: body, updated_at: when }).eq('user_id', this.uid).eq('doc_id', id).eq('updated_at', cur.data.updated_at).select('doc_id')
+      : q.insert({ user_id: this.uid, doc_id: id, body: body, updated_at: when }).select('doc_id'), 12000);
+    if (!r.error && (!r.data || r.data.length !== 1)) {
+      this.setStatus('error', 'Cambios pendientes: otro dispositivo modificó este documento.');
+      return 'hold';
+    }
     if (r.error) throw r.error;
     this.setBase(id, at(when), body);
-    var d2 = this.dirty(); if (stable(this.docs[id]) === stable(body)) { delete d2[id]; this.setDirty(d2); }
+    var d2 = this.dirty(); if (d2[id] !== 'del' && stable(this.docs[id]) === stable(body)) { delete d2[id]; this.setDirty(d2); }
     return 'ok';
   };
   Store.pendingCount = function () { return Object.keys(this.dirty()).length; };
@@ -95,7 +106,7 @@ window.__offline = function (Store) {
   Store.offline = false;
   Store._noSession = false;
   Store.dirty = function () { return (Store.uid && lsGet('dirty:' + Store.uid)) || {}; };
-  Store.setDirty = function (d) { if (Store.uid) lsSet('dirty:' + Store.uid, d); };
+  Store.setDirty = function (d) { return !!Store.uid && lsSet('dirty:' + Store.uid, d); };
   Store.saveLocal = function () {
     if (!Store.uid) return true;
     var ok = lsSet('docs:' + Store.uid, Store.docs);
@@ -216,9 +227,14 @@ window.__offline = function (Store) {
       var id = ids[i];
       try {
         if (dirty[id] === 'del') {
-          var r = await withTimeout(this.sb.from('user_docs').delete().eq('user_id', this.uid).eq('doc_id', id), 12000);
+          var base = this.base()[id];
+          var current = await withTimeout(this.sb.from('user_docs').select('updated_at').eq('user_id', this.uid).eq('doc_id', id).maybeSingle(), 8000);
+          if (current.error) throw current.error;
+          if (current.data && (!base || at(current.data.updated_at) !== base.at)) { this.setStatus('error', 'Borrado pendiente: el documento cambió en otro dispositivo.'); break; }
+          var r = current.data ? await withTimeout(this.sb.from('user_docs').delete().eq('user_id', this.uid).eq('doc_id', id).eq('updated_at', current.data.updated_at).select('doc_id'), 12000) : {data:[]};
+          if (current.data && !r.error && (!r.data || r.data.length !== 1)) { this.setStatus('error', 'Borrado pendiente por cambios simultáneos.'); break; }
           if (r.error) throw r.error;
-          var d2 = this.dirty(); delete d2[id]; this.setDirty(d2); this.setBase(id, null); ok++;
+          var d2 = this.dirty(); if (d2[id] === 'del' && this.docs[id] === undefined) { delete d2[id]; this.setDirty(d2); } this.setBase(id, null); ok++;
         } else { var res = await this.upload(id); if (res === 'hold') break; ok++; }
       } catch (e) { if (isNetErr(e)) break; bad++; }
     }
@@ -233,8 +249,9 @@ window.__offline = function (Store) {
     if (this.mode !== 'supa') return origFlush.call(this, id);
     var self = this;
     var stored = this.saveLocal();
-    var d = this.dirty(); d[id] = 1; this.setDirty(d);
+    var d = this.dirty(); d[id] = 1; var queued = this.setDirty(d);
     var run = async function () {
+      if (!stored || !queued) { self.setStatus('error', 'No se pudo guardar de forma segura en este dispositivo. Libera espacio y vuelve a guardar.'); return; }
       if (!navigator.onLine || self._noSession) { self.setStatus('offline', 'Guardado en tu celular ✓ · se subirá con internet'); hideStatusSoon(); return; }
       if (self.holdUploads) return;
       try {
@@ -252,8 +269,8 @@ window.__offline = function (Store) {
   var origRemove = Store.remove;
   Store.remove = async function (id) {
     if (this.mode !== 'supa') return origRemove.call(this, id);
-    delete this.docs[id]; clearTimeout(this.timers[id]); this.saveLocal();
-    var d = this.dirty(); d[id] = 'del'; this.setDirty(d);
+    delete this.docs[id]; clearTimeout(this.timers[id]); var stored = this.saveLocal();
+    var d = this.dirty(); d[id] = 'del'; if (!this.setDirty(d) || !stored) { this.setStatus('error', 'No se pudo guardar el borrado localmente.'); return; }
     if (navigator.onLine) this.syncDirty();
   };
 
