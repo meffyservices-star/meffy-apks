@@ -172,7 +172,15 @@ window.__offline = function (Store) {
         if (bs && bs.at === sAt[id]) { Store.docs[id] = local[id]; return; } // nadie más lo tocó
         Store.docs[id] = mergeV(bs ? bs.body : undefined, local[id], server[id]); merged++; // lo de los dos celulares
       });
-      Object.keys(dirty).forEach(function (id) { if (dirty[id] === 'del') delete Store.docs[id]; });
+      Object.keys(dirty).forEach(function (id) {
+        if (dirty[id] !== 'del') return;
+        // Conservar el documento remoto si cambió después de solicitar el borrado.
+        if (server[id] !== undefined && (!base[id] || base[id].at !== sAt[id])) {
+          nb[id] = base[id] || null;
+          return;
+        }
+        delete Store.docs[id];
+      });
       lsSet('base:' + this.uid, nb);
       if (merged) setTimeout(function () { var n = document.querySelector('.statusbar'); if (n) { n.textContent = 'Se juntaron los cambios de tus dos celulares ✓'; n.style.opacity = 1; } hideStatusSoon(); }, 1500);
     } catch (e) { this.docs = local; this.offline = true; }
@@ -240,7 +248,7 @@ window.__offline = function (Store) {
     }
     this._syncing = false;
     if (bad) this.setStatus('error', 'Hay cambios que no se pudieron subir. Siguen guardados en tu celular y se reintentan solos.');
-    else if (ok) { this.setStatus('saved'); }
+    else if (ok && !this.pendingCount()) { this.setStatus('saved'); }
     if (this.pendingCount() && !this.holdUploads && !bad) { clearTimeout(this._retryT); this._retryT = setTimeout(function () { Store.syncDirty(); }, 20000); }
   };
 
