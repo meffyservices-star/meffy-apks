@@ -1213,6 +1213,7 @@ const app = $('#app');
 let el = $('#scr');
 if (!el) { el = document.createElement('main'); el.id = 'scr'; el.className = 'screen'; app.innerHTML = ''; app.appendChild(el); }
 el.className = 'screen' + (S.route === 'journal' ? ' wide' : '');
+el.dataset.page = S.route;
 if (S.route === 'journal' && window.Journal) { Journal.render(el); return; }
 el.innerHTML = (screens[S.route] || screens.home)();
 after[S.route] && after[S.route](el);
@@ -1402,7 +1403,7 @@ ${evsRow('Entra', 'alcancia', inn, expIn, '#7cc29a')}${evsRow('Sale', 'bolsa', o
 };
 function evsRow(name, ic, real, plan, col) {
 const m = Math.max(1, real, plan); const pc = plan ? Math.round(real / plan * 100) : 0;
-return `<div class="evs"><span class="evs-ic">${px(Pix.has(ic) ? ic : 'moneda', 26)}</span><div class="evs-b"><div class="evs-t"><b>${name}</b><span class="num"><b>${money(real)}</b> <span class="faint">de ${money(plan)}</span></span></div><div class="evs-track"><i class="plan" style="width:${plan / m * 100}%"></i><i class="real" style="width:${real / m * 100}%;background:${col}"></i></div></div><span class="evs-pc" style="color:${col}">${plan ? pc + '%' : ''}</span></div>`;
+return `<div class="evs"><span class="evs-ic">${px(Pix.has(ic) ? ic : 'moneda', 26)}</span><div class="evs-b"><div class="evs-t"><b>${name}</b><span class="num"><b>${money(real)}</b> <span class="faint">de ${money(plan)}</span></span></div><div class="evs-track"><i class="plan" style="width:${plan / m * 100}%"></i><i class="real" style="width:${real / m * 100}%;background:${col}"></i></div></div><span class="evs-pc" style="--bar:${col}">${plan ? pc + '%' : ''}</span></div>`;
 }
 function barPair(a, b) {
 const m = Math.max(1, a, b);
@@ -1498,6 +1499,11 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec =
 const title = existing ? 'Editar movimiento' : 'Anotar';
 openSheet(title, `<div id="qa"></div>`, sh => {
 const box = $('#qa', sh);
+const showAmount = value => {
+const el = $('.val', box);
+el.textContent = money(value);
+el.style.setProperty('--chars', el.textContent.length);
+};
 const draw = () => {
 const cats = sortCats(S.fin.categories.filter(c => t.type === 'income' ? c.type === 'income' : c.type !== 'income'));
 const val = evalExpr(expr);
@@ -1510,17 +1516,17 @@ ${(() => { const G = (window.App.qGroups ? window.App.qGroups(() => draw()) : []
 ${(() => { const L = (S.settings.friends || []).map(f => ((window.App.V && window.App.V.cache[f.code]) || {}).name || f.name).filter(Boolean); return L.length ? `<div class="qa-spfr"><small class="faint">Elige entre tus amistades</small><div class="chips">${L.map(nm => `<button type="button" class="chip" data-spfr="${esc(nm)}" aria-pressed="${t.split.names.includes(nm)}">${esc(nm)}</button>`).join('')}</div></div><datalist id="spFrL">${L.map(nm => `<option value="${esc(nm)}">`).join('')}</datalist>` : ''; })()}
 ${n > 1 && !t.grp ? `<div class="qa-spnames">${Array.from({ length: n - 1 }, (_, i) => `<input class="in" data-spname="${i}" placeholder="¿Quién? (persona ${i + 2})" value="${esc(t.split.names[i] || '')}" autocomplete="off">`).join('')}</div>
 <div class="qa-sptot">${v ? `A cada una le toca <b>${money(share)}</b>. Tú gastas <b>${money(Math.round((v - share * (n - 1)) * 100) / 100)}</b> y te deben <b>${money(share * (n - 1))}</b>, lo verás en Me deben.` : 'Escribe el monto y te digo cuánto le toca a cada una.'}</div>` : '<div class="faint">Si pagaste por varias personas, súbele aquí y te anoto lo que te debe cada una.</div>'}</div>`; };
-const catName = t.type === 'transfer' ? 'Transferencia' : ((cat(t.cat) || {}).name || 'Categoría');
+const catName = t.type === 'transfer' ? 'Transferencia' : ((cat(t.cat) || {}).name || 'Elegir');
 const acName = (acct(t.acct) || {}).name || 'Cuenta';
 const dayName = t.date === today() ? 'Hoy' : t.date === ymd(addDays(new Date(), -1)) ? 'Ayer' : fmtDate(t.date);
 box.innerHTML = `
 <div class="qa-wrap">
 <div class="seg qa-tabs"><button data-ty="expense" aria-pressed="${t.type === 'expense'}">Gasto</button><button data-ty="income" aria-pressed="${t.type === 'income'}">Ingreso</button><button data-ty="transfer" aria-pressed="${t.type === 'transfer'}">Transferencia</button></div>
-<div class="qa-amt"><div style="min-width:0"><div class="expr">${/[+\-×÷]/.test(expr.slice(1)) ? esc(expr) : (t.type === 'transfer' ? 'Monto a mover' : 'Monto')}</div><div class="val num ${t.type === 'income' ? 'pos' : ''}">${money(val)}</div></div><span>${t.type === 'transfer' ? px('ui_transfer', 34) : iconHTML((cat(t.cat) || {}).icon || 's:moneda', 34)}</span>${!existing ? `<button class="qa-mic qa-shot" data-shot aria-label="Anotar desde una captura" title="Sube la captura de una transferencia o recibo">${px('pic', 28)}<small>Captura</small></button><input type="file" accept="image/*" id="qaShot" hidden>` : ''}${SR && !existing ? `<button class="qa-mic" data-mic aria-label="Anotar con la voz" title="Dime qué gastaste">${px('mic', 30)}<small>Voz</small></button>` : ''}</div>
+<div class="qa-amt"><div style="min-width:0"><div class="expr">${/[+\-×÷]/.test(expr.slice(1)) ? esc(expr) : (t.type === 'transfer' ? 'Monto a mover' : 'Monto')}</div><div class="val num ${t.type === 'income' ? 'pos' : ''}"></div></div><span>${t.type === 'transfer' ? px('ui_transfer', 34) : iconHTML((cat(t.cat) || {}).icon || 's:moneda', 34)}</span>${!existing ? `<button class="qa-mic qa-shot" data-shot aria-label="Anotar desde una captura" title="Sube la captura de una transferencia o recibo">${px('pic', 28)}<small>Captura</small></button><input type="file" accept="image/*" id="qaShot" hidden>` : ''}${SR && !existing ? `<button class="qa-mic" data-mic aria-label="Anotar con la voz" title="Dime qué gastaste">${px('mic', 30)}<small>Voz</small></button>` : ''}</div>
 <input class="in qa-note" id="qaNote" placeholder="${t.type === 'income' ? 'Nota: sueldo, venta…' : 'Nota: café, uber, super…'}" value="${esc(t.note)}" autocomplete="off">
 <div class="qa-panes" role="tablist">
 ${t.type !== 'transfer' ? `<button role="tab" data-pane="cat" aria-selected="${pane === 'cat'}"><small>Categoría</small><b>${esc(catName)}</b></button>` : ''}
-<button role="tab" data-pane="cuenta" aria-selected="${pane === 'cuenta'}"><small>${t.type === 'transfer' ? 'Cuentas' : 'Cuenta y día'}</small><b>${t.type === 'transfer' ? esc(acName) + ' → ' + esc((acct(t.to) || {}).name || '¿?') : esc(acName) + ' · ' + esc(dayName)}</b></button>
+<button role="tab" data-pane="cuenta" aria-selected="${pane === 'cuenta'}"><small>${t.type === 'transfer' ? 'Cuentas' : 'Cuenta · ' + esc(dayName.toLowerCase())}</small><b>${t.type === 'transfer' ? esc(acName) + ' → ' + esc((acct(t.to) || {}).name || '¿?') : esc(acName)}</b></button>
 ${t.type === 'expense' && !existing ? `<button role="tab" data-pane="split" aria-selected="${pane === 'split'}"><small>Dividir</small><b>${t.split.n > 1 ? 'Entre ' + t.split.n : 'Solo yo'}</b></button>` : ''}
 ${feels ? `<button role="tab" data-pane="animo" aria-selected="${pane === 'animo'}"><small>Ánimo</small><b>${t.feel && feels[t.feel] ? feels[t.feel].e : '—'}</b></button>` : ''}
 </div>
@@ -1536,13 +1542,14 @@ ${['7', '8', '9', '⌫', '4', '5', '6', '+', '1', '2', '3', '−', '.', '0', '×
 </div>
 <div class="row">${existing ? '<button class="btn danger" data-del>Borrar</button>' : ''}<button class="btn pink qa-save" style="flex:1;justify-content:center;padding:13px" data-save>${existing ? 'Guardar cambios' : 'Guardar'} ✦</button></div>
 </div>`;
+showAmount(val);
 const note = $('#qaNote', box);
 note.oninput = () => {
 t.note = note.value;
 if (!manualCat && t.type !== 'transfer') { const g = guessCat(note.value); if (g && g !== t.cat) { t.cat = g; refreshCats(); } }
-if (!expr) { const m = note.value.match(/(\d+(?:[.,]\d{1,2})?)/); if (m) { $('.val', box).textContent = money(parseFloat(m[1].replace(',', '.'))); } }
+if (!expr) { const m = note.value.match(/(\d+(?:[.,]\d{1,2})?)/); if (m) { showAmount(parseFloat(m[1].replace(',', '.'))); } }
 };
-const refreshCats = () => { $$('[data-cat]', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === t.cat)); const ic = $('.qa-amt > span', box); if (ic) ic.innerHTML = iconHTML((cat(t.cat) || {}).icon || 's:moneda', 34); const pb = $('[data-pane="cat"] b', box); if (pb) pb.textContent = (cat(t.cat) || {}).name || 'Categoría'; };
+const refreshCats = () => { $$('[data-cat]', box).forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === t.cat)); const ic = $('.qa-amt > span', box); if (ic) ic.innerHTML = iconHTML((cat(t.cat) || {}).icon || 's:moneda', 34); const pb = $('[data-pane="cat"] b', box); if (pb) pb.textContent = (cat(t.cat) || {}).name || 'Elegir'; };
 const qs = $('#qaShot', box); if (qs) qs.onchange = async () => { const file = qs.files && qs.files[0]; if (!file) return; const ex = $('.expr', box); if (ex) ex.textContent = 'Leyendo tu captura…'; try { const txt = await window.App.ocrImage(file); const r = parseReceipt(txt); if (!r.amount && !r.note) { toast('No encontré un monto en la imagen'); draw(); return; } applyParsed(r); toast('Leí tu captura. Revisa y toca Guardar'); } catch (er) { toast(navigator.onLine ? 'No pude leer la imagen' : 'Para leer capturas necesitas internet'); draw(); } };
 $$('[data-spname]', box).forEach(i => i.oninput = () => { t.split.names[+i.dataset.spname] = i.value; });
 const qd = $('#qaDate', box); if (qd) qd.onchange = e => { t.date = e.target.value || today(); draw(); };
@@ -1590,7 +1597,7 @@ if (k === '⌫') expr = expr.slice(0, -1);
 else if ('+−×÷'.includes(k)) { if (!expr) return; if (/[+\-×÷]$/.test(expr)) expr = expr.slice(0, -1); expr += k === '−' ? '-' : k; }
 else if (k === '.') { const lastNum = expr.split(/[+\-×÷]/).pop(); if (!lastNum.includes('.')) expr += lastNum ? '.' : '0.'; }
 else { const lastNum = expr.split(/[+\-×÷]/).pop(); if (lastNum.includes('.') && lastNum.split('.')[1].length >= 2) return; expr += k; }
-const v = evalExpr(expr); $('.val', box).textContent = money(v); $('.expr', box).textContent = /[+\-×÷]/.test(expr.slice(1)) ? expr.replace(/-/g, '−') : (t.type === 'transfer' ? 'Monto a mover' : 'Monto');
+const v = evalExpr(expr); showAmount(v); $('.expr', box).textContent = /[+\-×÷]/.test(expr.slice(1)) ? expr.replace(/-/g, '−') : (t.type === 'transfer' ? 'Monto a mover' : 'Monto');
 return;
 }
 if (b.dataset.actIn === 'newcat' || b.dataset.actIn === 'catorder') { const keep = { type: t.type, acct: t.acct, to: t.to, date: t.date, note: t.note, feel: t.feel, cat: t.cat, split: t.split.n, amount: evalExpr(expr) || undefined }; closeSheet(); const back = c => quickAdd(null, Object.assign(keep, c && c.id ? { cat: c.id } : {})); if (b.dataset.actIn === 'newcat') editCategory(null, t.type === 'income' ? 'income' : 'expense', back); else orderCats(t.type === 'income' ? 'income' : 'expense', back); return; }
@@ -2441,7 +2448,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
   if (performance.now() < 20000 || document.hidden) return go();
   document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); go(); } });
 });
-window.BOLS_V = 'v128';
+window.BOLS_V = 'v129';
 A.ACTIONS.forceUpdate = async () => { if (Store.localError) return A.toast(Store.localError); A.toast('Buscando…'); try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {} location.reload(); };
 A.ACTIONS.aleOpen = () => summary();
 const tipFn = A.ACTIONS.mascot;

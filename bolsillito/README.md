@@ -34,6 +34,8 @@ Desde la carpeta `bolsillito` ejecuta `node --test tests/guardado.test.js` para 
 
 ## Historial
 
+- v129 · Ajustes de contraste, espaciado y relieve en las siete pantallas principales. Nombres de metas y categorías más legibles en celulares.
+
 - v128 · Guardado local inmediato, reintentos de sincronización, revisión de conflictos y copia de emergencia en Más.
 
   - **Pronombres** (`pronombres.js`): bienvenida pide nombre, edad y cómo hablarle (ella/él/sin preferencia); `settings.pronoun` adapta el texto neutro a femenino o masculino. En el admin se habla de "usuarios". **Temporadas**: botón Diseño (nombre, texto, 3 colores, fechas), `catalog.seStyle`, y las mascotas con "Qué temporada" salen en la tarjeta de la colección. Caché `bolsillito-v48`.

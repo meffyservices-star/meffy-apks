@@ -253,7 +253,7 @@ A.screens.wallet = () => {
 ${A.header('wallet', `<div class="row" style="gap:6px">${A.privBtn()}<button class="btn sm" data-act="newacct">Agregar +</button></div>`)}
 <section class="stack">
 <div class="ph"><span class="pill sm">Patrimonio</span><div class="seg" style="min-width:190px"><button data-act="assetsToggle" data-v="0" aria-pressed="${!withA}">Sin activos</button><button data-act="assetsToggle" data-v="1" aria-pressed="${withA}">Con activos</button></div></div>
-<div class="card row" style="gap:14px"><img class="pixel" alt="" src="${Pix.sprite('gem', 4)}" style="width:52px;height:52px"><div><div class="big num">${money(A.netWorth(withA))}</div><div class="faint">Lo que tienes menos lo que debes</div></div></div>
+<div class="card row nw-total" style="gap:14px"><img class="pixel" alt="" src="${Pix.sprite('gem', 4)}" style="width:52px;height:52px"><div><div class="big num">${money(A.netWorth(withA))}</div><div class="faint">Lo que tienes menos lo que debes</div></div></div>
 ${netChart(withA)}
 </section>
 <section class="stack">
