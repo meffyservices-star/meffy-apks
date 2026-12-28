@@ -496,7 +496,10 @@ const Store = {
 mode: 'local', isOwner: false, config: null, db: null, uid: null, assets: null, downloads: null,
 docs: {}, timers: {}, chains: {}, listeners: [], status: 'idle',
 async init() {
-if (window.MEFFY_SUPA && window.supabase) return this.initSupa();
+if (window.MEFFY_SUPA) {
+  if (!this.reportSync) throw Error('No se cargó el guardado. Vuelve a abrir Bolsillito.');
+  return this.initSupa();
+}
 const cl = window.claude;
 if (cl && typeof cl.use === 'function') {
 try {
@@ -532,23 +535,7 @@ let d = String(raw || '').replace(/\D/g, '');
 if (d.length === 10 && d.startsWith('0')) d = '593' + d.slice(1); else if (d.length === 9 && d.startsWith('9')) d = '593' + d;
 return { phone: d, email: d + '@phone.meffy.app' };
 },
-async initSupa() {
-const C = window.MEFFY_SUPA;
-const sb = this.sb = supabase.createClient(C.url, C.key, { auth: { persistSession: true, autoRefreshToken: true } });
-try { const { data } = await sb.from('app_config').select('body').eq('id', 1).single(); if (data && data.body && Object.keys(data.body).length) this.config = data.body; } catch (e) {}
-let { data: { session } } = await sb.auth.getSession();
-if (!session) { await window.Auth.show(this); ({ data: { session } } = await sb.auth.getSession()); }
-this.uid = session.user.id;
-const { data: prof, error: pe } = await sb.from('profiles').select('*').eq('id', this.uid).single();
-if (pe || !prof) { await sb.auth.signOut(); location.reload(); return new Promise(() => {}); }
-if (prof.blocked) { await sb.auth.signOut(); window.Auth.blocked(); return new Promise(() => {}); }
-this.profile = prof; this.isOwner = prof.role === 'admin'; this.mode = 'supa';
-const { data: rows } = await sb.from('user_docs').select('doc_id, body').eq('user_id', this.uid);
-(rows || []).forEach(r => { this.docs[r.doc_id] = r.body; });
-sb.from('profiles').update({ last_seen: new Date().toISOString() }).eq('id', this.uid).then(() => {});
-sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
-return this;
-},
+// Supabase se inicia y se sincroniza exclusivamente en publicado/offline.js.
 async signOut() { if (this.sb) { this.flushAll(); await new Promise(r => setTimeout(r, 400)); await this.sb.auth.signOut(); } location.reload(); },
 async changePassword(pw) { const { error } = await this.sb.auth.updateUser({ password: pw }); if (error) throw error; },
 async adminCall(body) {
@@ -569,10 +556,7 @@ flush(id) {
 const obj = this.docs[id];
 const body = JSON.parse(JSON.stringify(obj || {}));
 const run = async () => {
-if (this.mode === 'supa') {
-const { error } = await this.sb.from('user_docs').upsert({ user_id: this.uid, doc_id: id, body, updated_at: new Date().toISOString() });
-if (error) { this.setStatus('error', 'No se pudo guardar. Revisa tu conexión.'); throw error; }
-} else if (this.mode === 'cloud') {
+if (this.mode === 'cloud') {
 const ref = this.db.collection('data/users/' + this.uid).doc(id);
 try { await ref.set(body); }
 catch (e) {
@@ -589,8 +573,7 @@ return this.chains[id];
 },
 async remove(id) {
 delete this.docs[id]; clearTimeout(this.timers[id]);
-if (this.mode === 'supa') { try { await this.sb.from('user_docs').delete().eq('user_id', this.uid).eq('doc_id', id); } catch (e) {} }
-else if (this.mode === 'cloud') { try { await this.db.collection('data/users/' + this.uid).doc(id).delete(); } catch (e) {} }
+if (this.mode === 'cloud') { try { await this.db.collection('data/users/' + this.uid).doc(id).delete(); } catch (e) {} }
 else { try { localStorage.removeItem(LS + id); } catch (e) {} }
 },
 flushAll() { Object.keys(this.timers).forEach(id => { clearTimeout(this.timers[id]); this.flush(id); }); },
@@ -618,7 +601,7 @@ return { blob, w: cv.width, h: cv.height, canvas: cv, png };
 },
 async saveImage(file, max) {
 const { blob, canvas, png, w, h } = await this.shrink(file, max || 1400);
-if (this.mode === 'supa') {
+if (this.mode === 'supa' && this.sb && navigator.onLine) {
 const path = this.uid + '/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + (png ? '.png' : '.jpg');
 const { error } = await this.sb.storage.from('images').upload(path, blob, { contentType: png ? 'image/png' : 'image/jpeg' });
 if (!error) return { src: this.sb.storage.from('images').getPublicUrl(path).data.publicUrl, w, h };
@@ -1125,6 +1108,7 @@ return { setOn(v) { on = v; draw(performance.now()); }, setColors(c, n) { cols =
 })();
 let toastT;
 function toast(msg) {
+if (Store.localError && Store.status === 'error') msg = Store.localError;
 $$('.toast').forEach(n => n.remove()); clearTimeout(toastT);
 const n = document.createElement('div'); n.className = 'toast'; n.textContent = msg; n.setAttribute('role', 'status'); document.body.appendChild(n);
 toastT = setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 320); }, 2400);
@@ -1746,13 +1730,14 @@ if (!PACKS[S.settings.pack]) S.settings.pack = 'pixel';
 S.fin.accounts.forEach(a => { if (a.type === 'banco') { a.type = 'ahorro'; if (a.icon === 's:bag') a.icon = 's:banco'; } if (a.id === 'cochinito' && a.type === 'ahorro') { a.type = 'alcancia'; a.icon = 's:alcancia'; } });
 S.settings.v = 3; saveSettings(); saveFin();
 }
-if (!Store.get('settings')) { // first visit: seed examples
+if (!Store.get('settings') && !Object.keys(Store.docs).length && !Store.pendingCount?.()) { // solo cuentas vacías
 saveSettings(); saveFin(); S.tx = d.tx; saveTxMonths(d.tx.map(t => ym(t.date)));
 } else loadTx();
 if (S.settings.examples === false && !S.settings.exFixed) { S.settings.exFixed = true; if (!S.tx.some(t => t.example) && scrubExampleFigures()) { saveFin(); } saveSettings(); }
 applyTheme();
 const n = runRecurring();
 $('#nav').hidden = false; renderNav(); render(); wireStatus();
+if (Store.mode === 'supa' && (Store.localError || Store.pendingCount())) Store.reportSync();
 if (n) toast(n === 1 ? 'Se anotó 1 pago fijo de hoy' : `Se anotaron ${n} pagos fijos`);
 new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
@@ -2055,14 +2040,14 @@ save('moffy-movimientos-' + A.today() + '.csv', '﻿' + lines.join('\n'));
 };
 ACT.expJson = () => {
 const journal = {}; Store.ids('jr-').forEach(id => journal[id] = Store.get(id));
-save('moffy-copia-' + A.today() + '.json', JSON.stringify({ app: 'moffy', v: 1, settings: S.settings, fin: S.fin, tx: S.tx, journal }, null, 1));
+save('moffy-copia-' + A.today() + '.json', JSON.stringify({ app: 'moffy', v: 1, settings: S.settings, fin: S.fin, tx: S.tx, journal, compras: Store.get('compras') }, null, 1));
 };
 ACT.wipe = a => { if (!a.dataset.s) { a.dataset.s = 1; a.textContent = '¿Confirmas? Toca otra vez para borrar todo'; return; } const ms = S.tx.map(t => A.ym(t.date)); S.tx.length = 0; A.saveTxMonths(ms); toast('Movimientos borrados'); rerender(); };
 ACT.logout = () => Store.signOut();
 ACT.pwChange = async () => { const v = ($('#pfPw') || {}).value || ''; if (v.length < 6) return toast('Mínimo 6 caracteres'); try { await Store.changePassword(v); $('#pfPw').value = ''; toast('Contraseña cambiada ✦'); } catch (e) { toast('No se pudo cambiar. Intenta otra vez.'); } };
 ACT.photoOff = () => { S.settings.photo = null; A.saveSettings(); rerender(); };
 after.data = el => {
-$('#pfName', el).onchange = e => { S.settings.name = e.target.value.trim(); A.saveSettings(); if (Store.mode === 'supa') Store.sb.from('profiles').update({ name: S.settings.name }).eq('id', Store.uid).then(() => {}); toast('Guardado'); };
+$('#pfName', el).onchange = e => { S.settings.name = e.target.value.trim(); A.saveSettings(); if (Store.mode === 'supa' && Store.sb) Store.sb.from('profiles').update({ name: S.settings.name }).eq('id', Store.uid).then(() => {}); toast('Guardado'); };
 $('#pfFile', el).onchange = async e => { const f = e.target.files[0]; if (!f) return; toast('Subiendo tu foto…'); try { const r = await Store.saveImage(f, 400); S.settings.photo = r.src; A.saveSettings(); rerender(); } catch (er) { toast('No pude abrir esa imagen'); } };
 $('#impFile', el).onchange = async e => {
 const f = e.target.files[0]; if (!f) return; const text = await f.text();
@@ -2072,7 +2057,13 @@ const d = JSON.parse(text); if (d.app !== 'moffy' && d.app !== 'lunabelle') thro
 const months = S.tx.map(t => A.ym(t.date));
 Object.assign(S.settings, d.settings); S.fin = A.S.fin = d.fin; S.tx.length = 0; d.tx.forEach(t => S.tx.push(t));
 A.saveSettings(); A.saveFin(); A.saveTxMonths(months.concat(S.tx.map(t => A.ym(t.date))));
-Object.entries(d.journal || {}).forEach(([id, doc]) => Store.put(id, doc));
+Object.entries(d.journal || {}).forEach(([id, doc]) => { if (id.startsWith('jr-')) Store.put(id, doc); });
+if (d.compras && Array.isArray(d.compras.lists)) {
+  // Restaurar una copia personal no debe enviar cambios antiguos a listas compartidas.
+  S.cp = null;
+  const lists = d.compras.lists.map(({ shared, ...list }) => list);
+  Store.put('compras', { ...d.compras, lists, shDirty: [], shHidden: [] });
+}
 A.applyTheme(); A.renderNav(); toast('Copia restaurada ✦'); rerender();
 } else {
 const rows = parseCSV(text); const h = rows.shift().map(x => x.trim().toLowerCase());
@@ -2450,8 +2441,8 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
   if (performance.now() < 20000 || document.hidden) return go();
   document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); go(); } });
 });
-window.BOLS_V = 'v127';
-A.ACTIONS.forceUpdate = async () => { A.toast('Buscando…'); try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {} location.reload(); };
+window.BOLS_V = 'v128';
+A.ACTIONS.forceUpdate = async () => { if (Store.localError) return A.toast(Store.localError); A.toast('Buscando…'); try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {} location.reload(); };
 A.ACTIONS.aleOpen = () => summary();
 const tipFn = A.ACTIONS.mascot;
 A.ACTIONS.mascot = (a, e) => { if (new Date().getHours() >= 17) summary(); else tipFn(a, e); };

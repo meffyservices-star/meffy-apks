@@ -82,22 +82,69 @@ function resultsHTML(q) {
 function syncHTML() {
   if (Store.mode !== 'supa' || !Store.pendingCount) return '';
   const n = Store.pendingCount();
-  if (!n) return `<div class="sync-ok">${img('nube', 20)}<span>Todo guardado en la nube</span></div>`;
-  return `<div class="card sync-wait">${img('nube', 34)}<span><b>${n === 1 ? '1 cambio guardado en tu celular' : n + ' cambios guardados en tu celular'}</b><br><span class="faint">${navigator.onLine ? 'Se están subiendo a la nube.' : 'Se suben solos cuando vuelva el internet. No se pierde nada.'}</span></span><button class="btn sm" data-act="syncNow">Subir ahora</button></div>`;
+  const wait = (heading, message, action, button) => `<div class="card sync-wait">${img('nube', 34)}<span><b>${heading}</b><br><span class="faint">${esc(message)}</span></span><button class="btn sm" data-act="${action}">${button}</button></div>`;
+  if (Store.localError) return wait('Guardado incompleto', Store.localError, 'syncNow', 'Reintentar') +
+    '<button class="btn sm" data-act="expJson">Exportar copia de emergencia</button>';
+  if (Store.hasConflict?.()) return wait('Cambios en dos dispositivos', 'Revisa las versiones antes de continuar.', 'reviewSync', 'Revisar');
+  if (!n) return `<div class="sync-ok">${img('nube', 20)}<span>Sin cambios pendientes</span></div>`;
+  const msg = !Store.sb ? 'Vuelve a abrir con internet para subirlos.' :
+    !navigator.onLine || Store.offline ? 'Se reintentará al recuperar la conexión.' :
+    Store._noSession ? 'Vuelve a entrar con la misma cuenta.' : 'Pendiente de confirmación de la nube.';
+  return wait(n === 1 ? '1 cambio en tu celular' : n + ' cambios en tu celular', msg, 'syncNow', 'Subir ahora');
 }
+Store.onStatus(() => {
+  const el = document.getElementById('syncState');
+  if (el) el.innerHTML = syncHTML();
+});
 ACT.syncNow = async () => {
-  if (Store.mode !== 'supa') return toast('Todo queda guardado en este dispositivo.');
-  if (!navigator.onLine) return toast('No hay internet ahora. Tus cambios siguen guardados en tu celular.');
-  toast('Subiendo tus cambios…');
-  try { if (Store.tryReconnect) Store.tryReconnect(); else await Store.syncDirty(); } catch (e) {}
-  setTimeout(() => { if (!Store.pendingCount()) toast('Todo guardado en la nube ✓'); A.render(); }, 2500);
+  if (Store.mode !== 'supa') return;
+  if (Store.tryReconnect) await Store.tryReconnect(); else await Store.syncDirty();
+  if (Store.localError) return toast(Store.localError);
+  if (Store.hasConflict?.()) return ACT.reviewSync();
+  if (Store.pendingCount()) return toast('Todavía hay cambios pendientes en este celular.');
+  toast('Sin cambios pendientes ✓');
+};
+
+ACT.reviewSync = () => {
+  const review = Store.review();
+  if (!review) return;
+  const { id, local, row, differences } = review;
+  const name = id.startsWith('tx-') ? 'Movimientos de ' + A.monthLabel(id.slice(3)) :
+    id.startsWith('jr-') ? 'Diario ' + id.slice(3) : ({ settings: 'Ajustes y personalización', fin: 'Finanzas', compras: 'Compras' })[id] || id;
+  const detail = (v, field) => {
+    if (v === undefined) return 'Eliminado';
+    if (S.priv) return 'Contenido oculto';
+    if (field === 'amount' && typeof v === 'number') return esc(A.money(v));
+    if (v && typeof v === 'object' && v.amount != null) return esc([v.date, v.note, A.money(v.amount)].filter(Boolean).join(' · '));
+    const text = typeof v === 'string' ? v : JSON.stringify(v);
+    return esc(text.length > 120 ? text.slice(0, 117) + '…' : text);
+  };
+  const records = differences.map(diff => {
+    const [, key, field] = diff.path;
+    const item = id.startsWith('tx-') && (local?.items || []).find(t => t.id === key);
+    const label = item && !S.priv ? [item.date && A.fmtDate(item.date), item.note, field === 'amount' ? 'Monto' : field].filter(Boolean).join(' · ') : diff.path.join(' › ');
+    return `<div class="card stack" style="overflow-wrap:anywhere"><b>${esc(label || name)}</b><div>Celular · ${detail(diff.local, field)}</div><div>Nube · ${detail(diff.remote, field)}</div></div>`;
+  }).join('');
+  const choice = differences.length ?
+    `<p>Elige qué versión conservar donde los datos son distintos. Los demás cambios se combinan.</p>${records}
+     <button class="btn" data-choice="local">${local === undefined ? 'Confirmar mi borrado' : 'Usar lo de este celular'}</button>
+     <button class="btn" data-choice="remote">${row ? 'Usar lo de la nube' : 'Aceptar el borrado de la nube'}</button>` :
+    '<p>Los cambios son compatibles. Puedes reunirlos en una sola copia.</p><button class="btn pink" data-choice="merge">Combinar y volver a abrir</button>';
+  A.openSheet('Revisar cambios', `<div class="stack"><h3>${esc(name)}</h3>${choice}<button class="btn" data-later>Decidir después</button></div>`, sh => {
+    sh.querySelector('[data-later]').onclick = A.closeSheet;
+    sh.querySelectorAll('[data-choice]').forEach(btn => btn.onclick = async () => {
+      if (differences.length && !await A.ask('¿Confirmas «' + btn.textContent + '»? La otra versión de los datos en conflicto se descartará. Bolsillito se volverá a abrir.', 'Confirmar', true)) return;
+      if (!Store.resolveReview(review, btn.dataset.choice === 'remote')) return toast(Store.localError || 'Hay cambios nuevos. Vuelve a revisar.');
+      location.reload();
+    });
+  });
 };
 
 const more0 = A.screens.more;
 A.screens.more = () => {
   const h = more0(); const hd = A.header('more'); const i = h.indexOf(hd); const cut = i >= 0 ? i + hd.length : 0;
   return `${h.slice(0, cut)}<label class="qs-box">${img('lupa', 22, 'opacity:.8')}<input id="qsIn" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar en Bolsillito…" value="${esc(S.qs || '')}"><button type="button" class="qs-x" data-act="qsClear" aria-label="Borrar búsqueda" ${S.qs ? '' : 'hidden'}>✕</button></label>
-<div id="qsRes">${S.qs ? resultsHTML(S.qs) : ''}</div><div id="qsBase" ${S.qs ? 'hidden' : ''}>${syncHTML()}${h.slice(cut)}</div>`;
+<div id="qsRes">${S.qs ? resultsHTML(S.qs) : ''}</div><div id="qsBase" ${S.qs ? 'hidden' : ''}><div id="syncState" aria-live="polite">${syncHTML()}</div>${h.slice(cut)}</div>`;
 };
 ACT.qsClear = () => { S.qs = ''; A.render(); const i = $('#qsIn'); if (i) i.focus(); };
 const after0 = A.after.more;

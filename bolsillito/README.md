@@ -6,7 +6,7 @@ App de finanzas personales (gastos, presupuestos, metas y journal). Publicada en
 
 - `publicado/` — los archivos tal como están en Vercel. Esta es la carpeta que se sube.
   - `index.html` — arranca la app: descarga `p0.bin`…`p5.bin`, los descomprime y aplica la lista `FIX` (pequeños arreglos sobre el código).
-  - `offline.js` — modo sin conexión: guarda todo en el celular y lo sube cuando hay internet. También agrega arreglos extra al código (por ejemplo, el campo **Saldo de hoy** al editar una cuenta).
+  - `offline.js` — guarda documentos personales en el celular, verifica las versiones en Supabase y gestiona los pendientes.
   - `sw.js` — service worker: deja la app guardada en el celular para que abra sin internet.
   - `p0.bin`…`p5.bin` — el código de la app comprimido (gzip partido en 6).
 - `fuente/` — el mismo código de `p*.bin`, pero legible: `app.js`, `estilos.css`, `cuerpo.html`.
@@ -19,9 +19,22 @@ App de finanzas personales (gastos, presupuestos, metas y journal). Publicada en
 2. Si tocaste `fuente/`, ejecuta `node bolsillito/empaquetar.js`.
 3. Sube los cambios a GitHub (`main`) y publica en Vercel el proyecto **bolsillito** desde ese commit (el proyecto no publica solo al hacer push; también sirve `vercel deploy --prod` desde `bolsillito/publicado`).
 
-Ojo: los arreglos de `FIX` (en `index.html`) y de `offline.js` buscan textos exactos dentro de `app.js`. Si cambias esas líneas en `fuente/app.js`, revisa que los arreglos sigan aplicando.
+Si agregas reglas a `FIX` en `index.html`, comprueba que coincidan con el texto de `fuente/app.js` después de empaquetar.
+
+## Guardado personal · v128
+
+El código de sincronización con Supabase vive en `publicado/offline.js`. Al editar un documento de `user_docs`, la app guarda documentos, versiones y pendientes en una única escritura local por cuenta. El retraso de 700 ms solo agrupa subidas. Al abrir la versión nueva, la copia anterior se retira después de escribir la nueva. Cierra las pestañas antiguas antes de actualizar. Si ya usabas la app, conviene exportar una copia JSON desde el perfil antes de cambiar de versión.
+
+- **Sin internet.** Las ediciones quedan en el teléfono. Si faltaba la biblioteca de Supabase al arrancar, vuelve a abrir con conexión para sincronizar. Si no hay copia utilizable, la app pide volver a intentar en lugar de cargar ejemplos.
+- **Más → Revisar.** Se combinan campos y movimientos independientes al volver a abrir. Si un mismo dato se editó de dos formas distintas, se puede elegir qué versión conservar o dejar la decisión pendiente. Las actualizaciones y los borrados comprueban la versión de la fila en Supabase.
+- **Guardado incompleto.** Mantén la app abierta. En Más se puede exportar una copia de emergencia, liberar espacio y reintentar. El archivo contiene datos personales. Las listas compartidas importadas se restauran como copias personales.
+- **Alcance.** Esta cola corresponde a los documentos personales. Las páginas y listas compartidas, el panel de negocio, las imágenes y los avisos usan servicios separados.
+
+Desde la carpeta `bolsillito` ejecuta `node --test tests/guardado.test.js` para las pruebas con datos simulados. Al cambiar la versión del paquete, mantén alineadas las referencias a `offline.js` y a los seis archivos `.bin` en `publicado/index.html` y `publicado/sw.js`.
 
 ## Historial
+
+- v128 · Guardado local inmediato, reintentos de sincronización, revisión de conflictos y copia de emergencia en Más.
 
   - **Pronombres** (`pronombres.js`): bienvenida pide nombre, edad y cómo hablarle (ella/él/sin preferencia); `settings.pronoun` adapta el texto neutro a femenino o masculino. En el admin se habla de "usuarios". **Temporadas**: botón Diseño (nombre, texto, 3 colores, fechas), `catalog.seStyle`, y las mascotas con "Qué temporada" salen en la tarjeta de la colección. Caché `bolsillito-v48`.
   - **Tiendita rediseñada** (`tienda2.js`): sin tarjeta de saldo (ya está arriba); pestañas Colecciones / Ropa / Cajitas / Deseos; cada colección abierta sale sola con tu mascota grande de modelo (toca una prenda para probársela, elige otra mascota); catálogos en estantes que se deslizan de lado; Diseño de temporada con etiqueta, fondo, tamaño y modelo; aviso en Inicio cuando abre una colección; En casa con filtros por pasillo. Caché `bolsillito-v59`. El modelo es la mascota de la temporada (si no hay, la del usuario). v51: la tienda se ve como tienda (toldo, letrero, letreritos de madera, escaparate y estantes); "¿Por dónde empiezo?" se quita al terminar; sin avisos estorbosos en Inicio; ajuste en Ajustes (botones se salían). v52: retoques de la tienda (letrero sin nombre falso, letreritos sin cortarse, Probador y Decorar sin encimarse, compra más clara). v53: la colección solo muestra la mascota de la temporada y es más compacta. v54: al tocar una prenda sale una ficha (Comprar / Guardar en deseos / Ahora no), ya no compra sola; "Lo nuevo" al inicio con lo último que agrega el admin (`added` en el catálogo); Colecciones nunca vacía (próxima temporada, pasillos, destacado); sin corte al final. v55: al comprar, probar o guardar en deseos la tienda se queda donde estabas (scroll y estantes). v56: lo nuevo va primero en los estantes (ropa, muebles...) con etiqueta NUEVO; el corazón sale también para Meffy+/dueña; ofertas del día (-20/30/40%); regalar una prenda comprada a una amistad desde la ficha; pantalla Compra con calma (`calma`, `settings.calma`). v57: aviso push cuando abre una temporada (9 am Ecuador, `/?tienda=1`) y resumen de la semana los domingos 7 pm (función `recordatorio` v8, columna `push_subs.last_weekly`). v58: Antojos sale de la zona de mascotas y vive en Más (Tu dinero) con diseño nuevo; se quita "Compra con calma" (era lo mismo). v59: corazón de favoritos con el corazón pixel de la app; al dividir un gasto se pueden elegir amistades ya agregadas (chips + autocompletar).
