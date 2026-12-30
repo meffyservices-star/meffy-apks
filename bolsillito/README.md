@@ -30,9 +30,11 @@ El código de sincronización con Supabase vive en `publicado/offline.js`. Al ed
 - **Guardado incompleto.** Mantén la app abierta. En Más se puede exportar una copia de emergencia, liberar espacio y reintentar. El archivo contiene datos personales. Las listas compartidas importadas se restauran como copias personales.
 - **Alcance.** Esta cola corresponde a los documentos personales. Las páginas y listas compartidas, el panel de negocio, las imágenes y los avisos usan servicios separados.
 
-Desde la carpeta `bolsillito` ejecuta `node --test tests/guardado.test.js` para las pruebas con datos simulados. Al cambiar la versión del paquete, mantén alineadas las referencias a `offline.js` y a los seis archivos `.bin` en `publicado/index.html` y `publicado/sw.js`.
+Desde la carpeta `bolsillito` ejecuta `node --test tests/*.test.js` para las pruebas con datos simulados. Al cambiar la versión del paquete, mantén alineadas las referencias a `offline.js` y a los seis archivos `.bin` en `publicado/index.html` y `publicado/sw.js`.
 
 ## Historial
+
+- v132 · Cerdito y catálogo de iconos, frascos de ahorro, paseos suaves, cuidados y despensa, sala de juegos y tienda con mostrador, probador y deseos.
 
 - v131 · Nuevas ilustraciones en píxeles para las portadas, los iconos y la apertura del journal. Ajustes al cierre del día, las reacciones de la mascota, el cuarto, los cuidados, los juegos y la tienda.
 

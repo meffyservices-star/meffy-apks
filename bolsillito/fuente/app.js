@@ -959,6 +959,10 @@ return '';
 }
 function pageIcon(key) {
 const own = S.settings.navIcons && S.settings.navIcons[key]; if (own) return own;
+if (key === 'rincon' && S.settings.pack === 'pixel' && window.App && App.petActive && App.petActive()) {
+const sprite = App.petInfo(App.petActive()).sprite;
+if (sprite && Pix.has(sprite)) return 's:' + sprite;
+}
 const pk = PACKS[S.settings.pack]; const map = pk && (pk.free || isPlus()) ? pk.map : PACKS.pixel.map;
 return map[key] || PACKS.pixel.map[key] || 's:sparkle';
 }
@@ -1581,7 +1585,7 @@ const b = $('#bubble'); if (!b) return;
 const msg = tip(); b.textContent = msg === b.textContent ? tip() : msg;
 const figure = a && a.firstElementChild;
 if (figure && figure.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-figure.animate([{translate:'0 0'},{translate:'0 -11px', rotate:'-7deg'},{translate:'0 0',rotate:'4deg'},{rotate:'0deg'}],{duration:520,easing:'ease-out'});
+figure.animate([{translate:'0 0'},{translate:'0 -6px'},{translate:'0 0'}],{duration:430,easing:'ease-in-out'});
 b.animate([{scale:'.94'},{scale:'1.03'},{scale:'1'}],{duration:310});
 }
 },
@@ -1709,15 +1713,36 @@ sc.goals = () => `
 ${A.bannerHTML('goals') || ''}
 ${A.header('goals', '<button class="btn sm" data-act="newgoal">Nueva +</button>')}
 ${S.fin.goals.length ? S.fin.goals.map(g => {
-const p = g.target ? Math.min(1, g.saved / g.target) : 0; const left = Math.max(0, g.target - g.saved);
+const p = g.target ? Math.max(0, Math.min(1, g.saved / g.target)) : 0; const left = Math.max(0, g.target - g.saved);
 let eta = ''; if (g.date) { const months = Math.max(1, (A.parseYmd(g.date) - new Date()) / (30.4 * 864e5)); eta = `Para el ${A.fmtDate(g.date)} necesitas ${money(left / months)} al mes.`; }
 const tone = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#ffd3e6';
 const fill = parseInt(tone.slice(5), 16) > parseInt(tone.slice(1,3), 16) ? '#669ee2' : '#ef739b';
 return `<div class="card stack goal-card" style="--jar:${tone};--fill:${fill}"><div class="row" style="gap:14px"><div class="goal-jar">${jar(p, tone)}<b>${Math.round(p * 100)}%</b></div><div style="flex:1;min-width:0"><div class="row between"><b style="font-size:17px">${iconHTML(g.icon, 22)} ${esc(g.name)}</b><button class="btn ghost sm" data-act="editgoal" data-id="${g.id}">Editar</button></div><div class="mid num">${money(g.saved)} <span class="faint">de ${money(g.target)}</span></div><div class="prog" style="margin:6px 0"><i style="width:${p * 100}%"></i></div><div class="faint">${p >= 1 ? '¡Meta cumplida! ✦' : '<b>Te faltan ' + money(left) + '.</b>' + (eta ? '<br>' + eta : '')}</div></div></div><div class="row"><button class="btn pink sm" data-act="contrib" data-id="${g.id}">Agregar dinero</button><button class="btn sm" data-act="withdraw" data-id="${g.id}">Sacar</button></div></div>`;
 }).join('') : '<div class="card empty">Crea una meta: un viaje, un fondo de emergencia, algo lindo para ti.</div>'}`;
 function jar(p, color) {
-const h = Math.round(56 * p);
-return `<svg width="64" height="78" viewBox="0 0 64 78" aria-hidden="true"><rect x="16" y="2" width="32" height="10" rx="3" fill="#c98a5a" stroke="#8a4d4f" stroke-width="2"/><rect x="6" y="12" width="52" height="62" rx="14" fill="rgba(255,255,255,.55)" stroke="#8a4d4f" stroke-width="2"/><clipPath id="jc${Math.round(p * 1000)}"><rect x="8" y="14" width="48" height="58" rx="12"/></clipPath><rect x="8" y="${72 - h}" width="48" height="${h}" fill="${color || '#ffd3e6'}" clip-path="url(#jc${Math.round(p * 1000)})"/>${p > .15 ? '<text x="32" y="' + (70 - h / 2) + '" font-size="12" text-anchor="middle">✦</text>' : ''}<rect x="13" y="20" width="5" height="20" rx="2" fill="#fff" opacity=".8"/></svg>`;
+// Una fila por píxel de altura. Cada frasco se llena por separado, incluso si dos metas tienen el mismo porcentaje.
+const level = 41 - Math.round(25 * p);
+const coin = (x,y) => `<g transform="translate(${x} ${y})"><path fill="#b87241" d="M1 0h4v1h1v4H5v1H1V5H0V1h1z"/><path fill="#ffcb53" d="M1 1h4v4H1z"/><path fill="#fff5af" d="M1 1h3v1H2v1H1z"/></g>`;
+const coins = [[9,35],[22,35],[15,34],[25,30],[12,29],[19,27],[8,24],[23,21],[16,18]]
+  .map(([x,y]) => y + 2 >= level ? coin(x,y) : '').join('');
+return `<svg width="88" height="106" viewBox="0 0 40 48" shape-rendering="crispEdges" aria-hidden="true">
+<ellipse cx="20" cy="44" rx="17" ry="2" fill="#87506c" opacity=".11"/>
+<path fill="#784653" d="M10 2h20v1h1v5h-2v4h3v2h2v2h2v24h-2v2h-2v2H8v-2H6v-2H4V16h2v-2h2v-2h3V8H9V3h1z"/>
+<path fill="#ce8a59" d="M11 3h18v4H11z"/><path fill="#ffcf92" d="M11 3h18v2H11zM13 5h2v1h-2zm11 0h1v2h-1z"/>
+<path fill="#fffdf9" d="M12 8h16v5h3v2h2v2h2v22h-2v2h-2v2H9v-2H7v-2H5V17h2v-2h2v-2h3z"/>
+<path fill="#d1edf7" d="M13 8h14v6h3v2h2v2h1v20h-1v2h-2v1H10v-1H8v-2H7V18h1v-2h2v-2h3z"/>
+<path fill="#f0fbff" d="M10 17h20v22H10z"/>
+${p>0 ? `<rect x="8" y="${level}" width="24" height="${41-level}" fill="${color}"/>
+<rect x="8" y="${level}" width="24" height="1" fill="var(--fill)"/>
+<path fill="var(--fill)" opacity=".35" d="M8 38h24v2H8zm2 2h20v1H10z"/>` : ''}
+${coins}
+<path fill="#fff" d="M9 18h2v7H9zm0 9h2v2H9zm20-8h1v3h-1zm0 10h2v4h-2z"/>
+<path fill="#814655" d="M9 8h22v4H9z"/><path fill="var(--fill)" d="M10 9h20v2H10z"/>
+<path fill="#784653" d="M22 6h4v1h2v1h2V7h2V6h4v7h-5v1h1v3h-3v-3h-2v3h-3v-3h1v-1h-3z"/>
+<path fill="var(--fill)" d="M23 7h3v1h2v1h2V8h2V7h3v5h-4v-1h-1v2h-3v-2h-1v1h-3z"/>
+<path fill="#fff6ec" d="M24 8h2v1h-2zm8 0h2v1h-2zm-4 2h1v1h-1z"/>
+<path fill="#f6b442" d="M4 3h1v2h2v1H5v2H4V6H2V5h2zm14 15h1v2h2v1h-2v2h-1v-2h-2v-1h2zm19 5h1v2h2v1h-2v2h-1v-2h-2v-1h2z"/>
+</svg>`;
 }
 function editGoal(id) {
 const g = id ? S.fin.goals.find(x => x.id === id) : { id: uid(), name: '', icon: 's:star', target: 100, saved: 0, date: '', color: '#ffd3e6' };
@@ -2378,7 +2403,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
   if (performance.now() < 20000 || document.hidden) return go();
   document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); go(); } });
 });
-window.BOLS_V = 'v131';
+window.BOLS_V = 'v132';
 A.ACTIONS.forceUpdate = async () => { if (Store.localError) return A.toast(Store.localError); A.toast('Buscando…'); try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {} location.reload(); };
 A.ACTIONS.aleOpen = () => summary();
 const tipFn = A.ACTIONS.mascot;
@@ -2476,8 +2501,9 @@ return `<button class="shop-tile ${on ? 'on' : ''}" data-act="shopItem" data-id=
 return `${A.header('tienda', `<span class="pill sm" style="background:#fff09a;color:#6b4d12">${A.px('estrellita', 18)} ${bal}</span>`)}
 <div class="seg" style="overflow-x:auto">${Object.entries(ANCH).filter(([k]) => !A.petOwns || A.petOwns(k) || k === who).map(([k, an]) => `<button data-act="shopWho" data-v="${k}" aria-pressed="${who === k}">${an.name}${k === 'ale' && !A.isPlus() ? ' ' + A.px('diamante', 14) : ''}</button>`).join('')}</div>
 <div class="rc-scene probador" style="min-height:300px;align-items:center"><div class="pb-room">${App.probadorHTML ? App.probadorHTML() : ''}</div><span class="pb-sign">Probador</span>${Store.isOwner ? '<button class="pb-edit" data-act="probEdit">Decorar (solo tú)</button>' : ''}
-<div class="rc-row pb-stage"><span class="pb-podium" aria-hidden="true"></span>${wear(who, { cls: 'big', fit: fitting })}</div>
-${fitting ? '' : `<div class="rc-say">${aleLocked ? 'Ale se viste solo con Meffy+. Con Meffy+ además tienes todos los accesorios para todos.' : `Elige qué ponerle a ${ANCH[who].name}. Toca otra vez para quitárselo.`}</div>`}
+<div class="pb-drapes" aria-hidden="true"><img class="pixel" alt="" src="${Pix.sprite('telon',3)}"><img class="pixel" alt="" src="${Pix.sprite('telon',3)}"></div>
+<div class="rc-row pb-stage"><span class="pb-mirror" aria-hidden="true"></span><span class="pb-podium" aria-hidden="true"></span>${wear(who, { cls: 'big', fit: fitting })}</div>
+${fitting ? '' : `<div class="rc-say">${aleLocked ? 'Vestir a Ale requiere Meffy+. Incluye todos los accesorios para tus mascotas.' : `Elige qué ponerle a ${ANCH[who].name}. Toca otra vez para quitárselo.`}</div>`}
 ${!aleLocked && worn.length && !fitting ? `<button class="btn fit-open" data-act="fitOpen">${A.px('estrellita', 16)} Acomodar la ropa</button>` : ''}
 </div>
 ${fitting ? fitPanel(who, worn) : ''}

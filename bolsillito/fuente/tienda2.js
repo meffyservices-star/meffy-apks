@@ -65,10 +65,32 @@ function destacado() {
   return `<div class="vt-dest"><span class="vt-art"><img class="pixel" alt="" src="${spr('acc_' + dp[0], 4)}" style="width:${Math.min(56, dp[1].w * 4)}px"></span><span class="vt-tx"><span class="vt-k">Destacado de hoy</span><b>${esc(dp[1].name)}</b><span class="faint">${ST(12)} ${dp[1].price} estrellitas</span></span><button class="btn sm pink" data-act="shDest" data-id="${dp[0]}">Ver</button></div>`;
 }
 function wishHTML() {
-  const b = bal(); const w = wish().map(id => [id, (A.ACC || {})[id]]).filter(([id, a]) => a && !bought(id));
-  if (!w.length) return `<div class="vt-wish empty"><b>Mi lista de deseos</b><span class="faint">Toca el corazoncito de cualquier prenda para guardarla aquí y ver cuánto te falta.</span></div>`;
-  return `<div class="vt-wish"><div class="vt-h"><b>Mi lista de deseos</b><span class="faint">${w.length} ${w.length === 1 ? 'cosa' : 'cosas'}</span></div>${w.map(([id, a]) => { const p = Math.min(1, b / a.price); const ok = b >= a.price; return `<div class="vt-row"><img class="pixel" alt="" src="${spr('acc_' + id, 3)}" style="width:${Math.min(40, a.w * 3)}px"><span class="vt-tx"><b>${esc(a.name)}</b><span class="vt-bar"><i style="width:${Math.round(p * 100)}%"></i></span><span class="faint">${ok ? '¡Ya te alcanza!' : 'Te faltan ' + (a.price - b) + ' estrellitas'}</span></span>${ok ? `<button class="btn sm pink" data-act="shopItem" data-id="${id}">Comprar</button>` : `<button class="iconbtn sm" data-act="wishToggle" data-id="${id}" aria-label="Quitar de la lista">✕</button>`}</div>`; }).join('')}</div>`;
+  const b = bal();
+  const items = wish().filter(id => A.ACC[id] && !bought(id));
+  const title = `<div class="wish-title">${A.px('heart',22)}<b>Mis deseos</b><span>${items.length} / 12</span></div>`;
+  if (!items.length) return `<section class="wish-book">${title}
+    <div class="wish-blank">${A.px('wish_box',68)}
+      <b>¿Qué te gustaría guardar?</b>
+      <p>Toca el corazón de una prenda y aquí verás cuántas estrellitas te faltan.</p>
+      <button class="btn pink" data-act="shopTab" data-v="ropa">Ver la ropa</button>
+    </div></section>`;
+  const cards = items.map(id => {
+    const a = A.ACC[id], price = a.price || 0, remaining = Math.max(0,price-b);
+    const pct = price ? Math.max(0,Math.min(100,Math.round(100*b/price))) : 100;
+    const premium = a.plus && !A.isPlus();
+    const status = premium ? 'Meffy+' : ownedAcc(id) ? 'Incluido' : remaining ? `Faltan ${remaining} ${ST(14)}` : '¡Ya te alcanza!';
+    return `<div class="wish-card">
+      <button class="wish-remove" data-act="wishToggle" data-id="${esc(id)}" aria-label="Quitar ${esc(a.name)} de mis deseos">${A.px('heart',18)}</button>
+      <div class="wish-draw"><img class="pixel" alt="" src="${spr('acc_'+id,5)}" style="width:${Math.min(75,a.w*5)}px"></div>
+      <b>${esc(a.name)}</b>
+      ${premium || ownedAcc(id) ? '' : `<strong>${ST(16)} ${price}</strong><span class="wish-progress"><i style="width:${pct}%"></i></span>`}
+      <span class="wish-state">${status}</span>
+      <button class="btn sm" data-act="${ownedAcc(id)||premium||!price?'shDest':'shopItem'}" data-id="${esc(id)}">Ver prenda</button>
+    </div>`;
+  }).join('');
+  return `<section class="wish-book">${title}<div class="wish-grid">${cards}</div></section>`;
 }
+
 
 // ---------- lo nuevo (lo último que agregó la tienda, para todos) ----------
 const daysTo = se => { const t = new Date(), t0 = new Date(t.getFullYear(), t.getMonth(), t.getDate()); let d = new Date(t.getFullYear(), +se.from.slice(0, 2) - 1, +se.from.slice(3)); if (d < t0) d = new Date(t.getFullYear() + 1, +se.from.slice(0, 2) - 1, +se.from.slice(3)); return Math.round((d - t0) / 864e5); };
@@ -120,7 +142,7 @@ const t0 = A.screens.tienda;
 A.screens.tienda = () => {
   const h = t0(); const aw = h.indexOf('<div class="awning"'); const si = h.indexOf('class="shop-sign"');
   if (aw < 0 || si < 0) return h;
-  const head = h.slice(0, aw); const front = h.slice(aw, h.indexOf('</div>', si) + 6); const rest = h.slice(h.indexOf('</div>', si) + 6);
+  const head = h.slice(0, aw); const rest = h.slice(h.indexOf('</div>', si) + 6);
   const s0 = rest.indexOf('<div class="seg" style="overflow-x:auto">'); if (s0 < 0) return h;
   const extras = rest.slice(0, s0), after = rest.slice(s0);
   const sS = after.lastIndexOf('<div class="seg">'); const probador = after.slice(0, sS), catalog = after.slice(sS);
@@ -128,13 +150,22 @@ A.screens.tienda = () => {
   const boxes = bi >= 0 ? extras.slice(bi, di >= 0 ? di : undefined) : ''; const next = di >= 0 ? extras.slice(di) : '';
   const seasons = A.allSeasons().filter(s => A.inSeason(s.id) && s.items.length);
   const tabs = [['col', 'Colecciones'], ['ropa', 'Ropa'], ...(boxes ? [['caj', 'Cajitas']] : []), ['des', 'Deseos' + (wish().length ? ' ' + wish().length : '')]];
-  const tab = tabs.some(t => t[0] === S.shopTab) ? S.shopTab : (seasons.length ? 'col' : 'ropa');
+  const tab = tabs.some(t => t[0] === S.shopTab) ? S.shopTab : 'col';
   let body = '';
   if (tab === 'col') { let up = ''; if (!seasons.length) { const n = A.allSeasons().filter(x => !A.inSeason(x.id) && x.items.length).sort((a, b) => daysTo(a) - daysTo(b))[0]; if (n) up = seasonCard(n, daysTo(n) || 1); } body = nuevoHTML() + (A.dealsHTML ? A.dealsHTML() : destacado()) + seasons.map(x => seasonCard(x)).join('') + up + categorias() + next; }
   else if (tab === 'ropa') body = probador + catalog;
   else if (tab === 'caj') body = boxes;
   else body = wishHTML() + destacado();
-  return `${head}<div class="shopfront">${front}<span class="shop-flowers" aria-hidden="true">${A.px('estrellita',24)}${A.px('heart',22)}</span></div><div class="shop-wrap"><div class="shop-in"><div class="shop-tabs">${tabs.map(([k, n]) => `<button data-act="shopTab" data-v="${k}" aria-pressed="${k === tab}">${esc(n)}</button>`).join('')}</div>${body}</div><div class="shop-floor"></div></div>`;
+  const active = A.petActive && A.petActive();
+  const host = active && A.petInfo(active);
+  const symbols = {col:'gift', ropa:'shirt', caj:'wish_box', des:'heart'};
+  const front = `<div class="boutique">
+    <img class="pixel boutique-art" alt="" src="${spr('boutique',3)}">
+    <img class="pixel vendor" src="${spr(host && host.sprite || 'pudin',4)}" alt="">
+    <div class="boutique-name">${host ? 'Tiendita de '+esc(host.name) : 'La Tiendita'}</div>
+  </div>`;
+  const tabsHTML = tabs.map(([k,n]) => `<button data-act="shopTab" data-v="${k}" aria-pressed="${k === tab}">${A.px(symbols[k],25)}<span>${esc(n)}</span></button>`).join('');
+  return `${head}${front}<div class="shop-wrap"><div class="shop-in"><div class="shop-tabs">${tabsHTML}</div>${body}</div><div class="shop-floor"></div></div>`;
 };
 ACT.shopTab = a => { S.shopTab = a.dataset.v; A.render(); window.scrollTo(0, 0); };
 ACT.wishToggle = a => { const id = a.dataset.id, l = wish(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else { if (l.length >= 12) return toast('Tu lista tiene espacio para 12 deseos'); l.push(id); toast('Guardado en tu lista de deseos'); } A.saveSettings(); A.render(); };

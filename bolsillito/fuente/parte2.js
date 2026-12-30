@@ -322,14 +322,20 @@ function moodMsg(id, c) {
 A.PAGES.rincon = 'Mi mascota';
 Object.assign(A.PAGES, { elegir: 'Elige tu mascota', cuarto: 'Mi cuarto', regalo: 'Regalo del día', crecer: 'Crecer', coleccion: 'Colección', logros: 'Logros', admincat: 'Agregar cosas nuevas' });
 pageIcon('cuarto', 'casita'); pageIcon('regalo', 'gift'); pageIcon('crecer', 'brote'); pageIcon('coleccion', 'paw'); pageIcon('logros', 'trofeo'); pageIcon('admincat', 'gear'); pageIcon('elegir', 'heart');
-const bar = (name, ic, v) => `<div class="pc-bar"><span class="pc-bar-ic">${img(ic, 22)}</span><span class="pc-bar-n">${name}</span><span class="pc-track" role="meter" aria-label="${name}" aria-valuenow="${Math.round(v)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v}%;--meter:${v < 30 ? '#e0577f' : v < 60 ? '#edac48' : 'var(--happy)'}"></i></span><span class="pc-pct" aria-hidden="true">${Math.round(v)}%</span></div>`;
+const bar = (name, ic, v) => `<div class="pc-bar ${v<30 ? 'low' : ''}"><span class="pc-bar-ic">${img(ic, 22)}</span><span class="pc-bar-n">${name}</span><span class="pc-track" role="meter" aria-label="${name}" aria-valuenow="${Math.round(v)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${v}%;--meter:${v < 30 ? '#e0577f' : v < 60 ? '#edac48' : 'var(--happy)'}"></i></span><span class="pc-pct" aria-hidden="true">${Math.round(v)}%</span></div>`;
+function petProgress(id) {
+  const lv = level(id);
+  const max = lv.L >= 50;
+  const pct = max ? 100 : Math.min(100, lv.cur / lv.need * 100);
+  return `<span class="pc-name">${esc(info(id).name)}</span><span class="pc-rank">Nivel ${lv.L}</span><span class="pc-xp"><i style="width:${pct}%"></i></span><span>${max ? 'Máximo' : lv.cur + ' / ' + lv.need + ' XP'}</span>`;
+}
 const barsHTML = c => bar('Pancita', 'cupcake', c.h) + bar('Felicidad', 'heart', c.f) + bar('Energía', 'bolt', c.e) + bar('Limpieza', 'x_burbuja', c.l);
 function fridgeHTML() {
   const p = P();
   const list = Object.entries(FOODS).filter(([k, f]) => !f.off && (!f.custom || (p.pantry[k] || 0) > 0));
-  const cells = list.map(([k, f]) => { const n = p.pantry[k] || 0; return `<button class="fr-cell ${n ? '' : 'empty'}" data-act="pcFeed" data-k="${k}" aria-label="Darle ${esc(f.art)} (quedan ${n})"><img class="pixel" alt="" src="${spr(f.sprite || k, 3)}"><span class="fr-n">${n}</span></button>`; });
-  while (cells.length % 5) cells.push('<span class="fr-cell blank"></span>');
-  return `<div class="fridge" id="pcFridge"><div class="freezer"><span>DESPENSA</span><button class="btn sm" data-act="pcShop">Comprar comida</button></div><div class="fr-inside">${cells.join('')}</div><span class="fr-handle"></span></div>`;
+  const cells = list.map(([k, f]) => { const n = p.pantry[k] || 0; return `<button class="fr-cell ${n ? '' : 'empty'}" data-act="pcFeed" data-k="${k}" aria-label="Darle ${esc(f.art)} (quedan ${n})"><img class="pixel" alt="" src="${spr(f.sprite || k, 3)}"><span class="fr-n">×${n}</span><span class="fr-label">${esc(f.name)}</span></button>`; });
+
+  return `<div class="fridge" id="pcFridge"><div class="freezer"><span>${img('pan',26)} Despensa</span><button class="btn sm" data-act="pcShop">${img('cart',18)} Comprar comida</button></div><div class="fr-inside">${cells.join('')}</div></div>`;
 }
 const giftReady = () => (S.settings.gift || {}).last !== today();
 A.giftReady = giftReady;
@@ -347,18 +353,18 @@ A.screens.rincon = () => {
   if (tab === 'cuarto') return `${A.header('rincon', starsPill())}${tabs}${stripHead(A.screens.cuarto())}`;
   if (tab === 'jugar') return `${A.header('rincon', starsPill())}${tabs}${stripHead(A.screens.juegos())}`;
   if (S.pcDeco && room().cur === 'cuidar') return `${A.header('rincon', starsPill())}${tabs}<div class="card row pc-deco-bar"><span style="flex:1"><b>Decorando el fondo de Cuidar</b><br><span class="faint">Solo se ve aquí en Cuidar. La Sala del cuarto no cambia.</span></span><button class="btn pink" data-act="pcDecoDone">Listo</button></div><div class="pc-deco">${stripHead(A.screens.cuarto())}</div>`;
-  const id = p.active, c = care(id), lv = level(id);
+  const id = p.active, c = care(id);
   checkLevelUp(); moneyMood();
   return `${A.header('rincon', starsPill())}${tabs}
 <div class="pc-scene pc-sala ${c.sleep ? 'dormida' : ''}" id="pcScene"><div class="pc-room">${roomHTML(room().rooms.cuidar, { pets: [], id: 'salaRoom' })}</div><button class="pc-decor" data-act="pcDecor">${img('x_marco', 18)} Decorar</button>
 <div class="pc-say" id="pcSay" aria-live="polite">${esc(moodMsg(id, c))}</div>
 <div class="pc-stage" id="pcStage"><button class="pc-pet" id="pcPet" data-act="pcLove" aria-label="Mimar a ${esc(info(id).name)}">${petArt(id, 6, c.sleep ? 'sleepy' : '')}</button>${c.sleep ? `<img class="pixel pc-zz" alt="" src="${spr('zzz', 3)}">` : ''}</div>
-<button class="pc-lv" data-go="crecer">${esc(info(id).name)} · nivel ${lv.L}</button>
+<button class="pc-lv" data-go="crecer">${petProgress(id)}</button>
 </div>
 <div class="card pc-bars" id="pcBars">${barsHTML(c)}</div>
 <div class="pc-acts">
 <button class="pc-act" data-act="pcBath">${img('x_burbuja', 28)}Bañar</button>
-<button class="pc-act" data-act="pcSleep">${img(c.sleep ? 'star' : 'moon', 28)}${c.sleep ? 'Despertar' : 'Dormir'}</button>
+<button class="pc-act" data-act="pcSleep" aria-pressed="${!!c.sleep}">${img(c.sleep ? 'star' : 'moon', 28)}${c.sleep ? 'Despertar' : 'Dormir'}</button>
 <button class="pc-act" data-act="pcLove">${img('heart', 28)}Mimar</button>
 <button class="pc-act" data-act="pcTab" data-v="jugar">${img('game', 28)}Jugar</button>
 </div>
@@ -400,7 +406,7 @@ A.rinconCard = () => {
 };
 // --- acciones de cuidado (sin recargar la pantalla, para que se vean las animaciones) ---
 function say(t) { const e = $('#pcSay'); if (e) e.textContent = t; }
-function refreshCare() { const id = P().active; const c = care(id); const b = $('#pcBars'); if (b) b.innerHTML = barsHTML(c); const f = $('#pcFridge'); if (f) f.outerHTML = fridgeHTML(); A.saveSettings(); }
+function refreshCare() { const id = P().active; const c = care(id); const xp = $('#pcScene .pc-lv'); if (xp) xp.innerHTML = petProgress(id); const b = $('#pcBars'); if (b) b.innerHTML = barsHTML(c); const f = $('#pcFridge'); if (f) f.outerHTML = fridgeHTML(); A.saveSettings(); }
 function fx(kind, src) {
   const st = $('#pcStage'), pet = $('#pcPet'); if (!st || !pet) return;
   pet.classList.remove('fx-bath', 'fx-love', 'fx-eat'); void pet.offsetWidth; pet.classList.add('fx-' + kind);
@@ -722,7 +728,7 @@ function placeFurn(k) { const f = FURN[k]; if (!f || cnt(k) - placedN(k) < 1) re
 A.placeFurn = placeFurn;
 A.giveFurn = (k, n) => addInv(k, n || 1);
 // ---- Probador de la Tiendita: lo decora la dueña desde el admin y lo ven todas ----
-const PROB_DEF = () => ({ wall: 'rosa', floor: 'madera', items: [['banderines', 50, 1], ['espejo_grande', 8, 44], ['ropero_abierto', 96, 40], ['planta', 46, 70], ['alfombra_corazon', 59, 98]].filter(([k]) => FURN[k]).map(([k, x, y]) => ({ u: uid(), k, x, y })) });
+const PROB_DEF = () => ({ wall: 'rosa', floor: 'madera', items: [['banderines', 50, 1], ['ropero_abierto', 96, 40], ['planta', 21, 59], ['alfombra_corazon', 59, 98]].filter(([k]) => FURN[k]).map(([k, x, y]) => ({ u: uid(), k, x, y })) });
 const probLayout = () => (A.CFG && A.CFG.probador) || PROB_DEF();
 A.probadorHTML = () => roomHTML(probLayout(), { pets: [], part: 'dia', id: 'probRoom' });
 ACT.probEdit = () => { if (!Store.isOwner) return; const r = room(); r.rooms.__probador = JSON.parse(JSON.stringify(probLayout())); r.rooms.__probador.items.forEach(it => it.u = it.u || uid()); r.prevCur = r.cur; r.cur = '__probador'; S.roomEdit = true; S.roomTab = 'muebles'; A.go('cuarto'); };

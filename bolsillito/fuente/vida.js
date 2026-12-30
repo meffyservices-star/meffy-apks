@@ -47,8 +47,6 @@ const c0 = A.screens.cuarto; A.screens.cuarto = function () { const h = c0.apply
 const roomEl = () => { if (!['rincon', 'cuarto'].includes(S.route)) return null; const r = document.querySelector('.room:not(.editing)'); return r && r.offsetParent ? r : null; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const float = (room, html, x, y, cls) => { const e = document.createElement('span'); e.className = 'vd-fl ' + (cls || ''); e.innerHTML = html; e.style.left = x + '%'; e.style.top = y + '%'; room.appendChild(e); setTimeout(() => e.remove(), 1700); };
-// 1) las mascotas despiertas pasean por el piso
-const wander = () => { const room = roomEl(); if (!room || document.hidden) return; room.querySelectorAll('.rm-pet:not(.sleep)').forEach((p, i) => { if (Math.random() < .35) return; const top = parseFloat(p.style.top) || 60; p.style.transition = 'left 3.2s ease-in-out, top 3.2s ease-in-out'; p.style.left = rnd(8, 74).toFixed(1) + '%'; p.style.top = Math.max(52, Math.min(80, top + rnd(-7, 7))).toFixed(1) + '%'; }); };
 // 2) visitas sorpresa que se recogen tocándolas
 const VIS = [['mariposa', 1, 'Una mariposa te trajo una estrellita'], ['campanita', 1, 'Una campanita te trajo una estrellita'], ['flower', 1, 'Una florecita te dejó una estrellita'], ['regalo_cerrado', 2, 'Te llegó un regalito con estrellitas']];
 const visit = () => { const room = roomEl(); if (!room || document.hidden) return; const v = state(); if ((v.vis || 0) >= 5 || room.querySelector('.vd-vis')) return; const t = VIS[Math.floor(Math.random() * (Math.random() < .15 ? VIS.length : VIS.length - 1))];
@@ -73,7 +71,7 @@ document.addEventListener('click', e => {
     const em = /l[aá]mpara|vela|luz|farol/.test(n) ? 'foco' : /tele|tv|pantalla/.test(n) ? 'laptop' : /radio|tocadisco|bocina|piano|guitarra|m[uú]sica/.test(n) ? 'music' : /planta|flor|maceta|cactus|jard/.test(n) ? 'brote' : /cama|sof[aá]|sill|puff|coj[ií]n/.test(n) ? 'zzz' : /libro|librero|escritorio/.test(n) ? 'book' : /espejo/.test(n) ? 'brillito' : /cocina|mesa|caf|t[eé]/.test(n) ? 'coffee' : 'corazon_rosa';
     float(room, A.pxi(em, 22), x, y); }
 });
-setInterval(wander, 7000); setInterval(() => { if (Math.random() < .5) visit(); }, 22000); setTimeout(visit, 6000);
+setInterval(() => { if (Math.random() < .5) visit(); }, 22000); setTimeout(visit, 6000);
 })();
 
 // ---------- Vida en el cuarto: mascotas que pasean, mariposas, burbujas y muebles que reaccionan ----------
@@ -108,12 +106,25 @@ function floatEmoji(box, x, y, e) { const s = document.createElement('span'); s.
 const FEMO = [[/tele|tv|pantalla|compu/, 'laptop'], [/lamp|luz|vela|farol/, 'foco'], [/radio|tocadisc|music|piano|bocina/, 'music'], [/planta|maceta|flor|jard/, 'brote'], [/cama|sofa|sillon|puff|cojin/, 'zzz'], [/libro|estante|librero/, 'book'], [/pastel|cocina|mesa|taza|cafe/, 'coffee']];
 function wander(box) {
   const pets = [...box.querySelectorAll('.rm-pet:not(.sleep):not(.guest)')].filter(p => { const n = p.nextElementSibling; return !(n && /rm-(note|food)/.test(n.className)); });
-  pets.forEach(p => { if (!p.dataset.hx) { p.dataset.hx = pnum(p.style.left); p.dataset.hy = pnum(p.style.top); p.style.transition = 'left 2.6s ease-in-out, top 2.6s ease-in-out'; } });
-  const go = () => { if (!box.isConnected) return stop(); pets.forEach(p => {
-    if (Math.random() < .35) return; const hx = +p.dataset.hx, hy = +p.dataset.hy; const nx = Math.max(4, Math.min(76, hx + (Math.random() * 30 - 15))), ny = Math.max(38, Math.min(82, hy + (Math.random() * 10 - 5)));
-    const dir = nx < pnum(p.style.left) ? -1 : 1; p.querySelectorAll('img').forEach(i => i.style.transform = dir < 0 ? 'scaleX(-1)' : ''); p.style.left = nx + '%'; p.style.top = ny + '%';
-  }); };
-  timers.push(setInterval(go, 5200)); timers.push(setTimeout(go, 900));
+  // Un solo paseo por cuarto. Girar el conjunto conserva la posición de la ropa.
+  const positions = pets.map(p => ({p, x: pnum(p.style.left), y: pnum(p.style.top)}));
+  const go = () => {
+    if (!box.isConnected) return stop();
+    if (document.hidden || (S.settings.cfg || {}).paseo === false || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (const {p,x,y} of positions) {
+      if (p.classList.contains('tap') || Math.random() < .35) continue;
+      const nx = Math.max(4, Math.min(76, x + Math.random()*22 - 11));
+      const ny = Math.max(38, Math.min(82, y + Math.random()*8 - 4));
+      const dx = nx - pnum(p.style.left);
+      if (Math.abs(dx) < 2) continue;
+      const seconds = Math.min(3.6, 1 + Math.abs(dx)*.15);
+      p.style.transition = `left ${seconds}s ease-in-out, top ${seconds}s ease-in-out`;
+      p.style.scale = dx < 0 ? '-1 1' : '1 1';
+      p.style.left = nx + '%';
+      p.style.top = ny + '%';
+    }
+  };
+  timers.push(setInterval(go, 6000), setTimeout(go, 1800));
 }
 function butterflies(box) {
   const spawn = () => {
