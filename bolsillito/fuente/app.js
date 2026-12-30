@@ -975,7 +975,7 @@ let stripes = th.stripes, nav = th.nav, pill = th.pill, pillInk = th.pillInk, li
 if (night && !th.dark) { stripes = ['#33242a', '#3a2930']; nav = mix(th.accent, '#2a1c20', .5); pill = mix(th.accent, '#2a1c20', .42); pillInk = '#fff0f5'; line = 'rgba(255,190,210,.2)'; }
 const bg = th.pattern === 'gingham' && !night
 ? `linear-gradient(90deg, rgba(255,184,206,.38) 50%, transparent 0) 0 0/36px 36px, linear-gradient(rgba(255,184,206,.38) 50%, ${stripes[0]} 0) 0 0/36px 36px`
-: `repeating-linear-gradient(90deg, ${stripes[0]} 0 26px, ${stripes[1]} 26px 52px)`;
+: `radial-gradient(ellipse 1px 3px at 13px 5px, ${night ? '#ffead91c' : '#ffffffb0'} 80%, transparent 100%) 0 0 / 52px 12px, repeating-linear-gradient(90deg, ${stripes[0]} 0 26px, ${stripes[1]} 26px 52px)`;
 set('--bg-img', bg); set('--bg-base', stripes[0]);
 set('--accent', th.accent); set('--accent-deep', mix(th.accent, '#000', .82));
 set('--pill', pill); set('--pill-ink', pillInk); set('--nav', nav); set('--glass-line', line);
@@ -1007,13 +1007,18 @@ stars = Array.from({ length: n }, (_, i) => ({ x: Math.random() * innerWidth, y:
 stars = stars.concat(Array.from({ length: n * 2 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, spark: true, r: 1.5 + Math.random() * 2.5, p: Math.random() * 6.28, s: .6 + Math.random() * 1.4 })));
 draw(0);
 }
-function star(x, y, R, rot) { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5; const rr = i % 2 ? R * .5 : R; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); }
+// Motivos de la papelería, con píxeles enteros y los colores del tema.
+function stamp(x,y,r,heart) {
+const rows = heart ? ['0110110','1111111','1111111','0111110','0011100','0001000'] : ['0001000','0001000','0011100','1111111','0011100','0001000','0001000'];
+const size = r < 8 ? 1 : 2;
+rows.forEach((row,j) => { for (let i=0;i<7;i++) if (row[i] === '1') ctx.fillRect(Math.round(x)+i*size,Math.round(y)+j*size,size,size); });
+}
 function draw(t) {
 ctx.clearRect(0, 0, cv.width, cv.height); if (!on) return;
 for (const s of stars) {
 const a = reduce ? .8 : .45 + .55 * (0.5 + 0.5 * Math.sin(s.p + t / 1000 * s.s));
 if (s.spark) { ctx.fillStyle = night ? `rgba(255,240,250,${a * .8})` : `rgba(255,255,255,${a})`; const r = s.r; ctx.fillRect(s.x - r, s.y - .5, r * 2, 1); ctx.fillRect(s.x - .5, s.y - r, 1, r * 2); continue; }
-ctx.globalAlpha = (night ? .55 : .75) * (.6 + .4 * a); ctx.fillStyle = cols[s.c]; star(s.x, s.y, s.r, s.rot); ctx.fill(); ctx.globalAlpha = 1;
+ctx.globalAlpha = (night ? .55 : .75) * (.6 + .4 * a); ctx.fillStyle = cols[s.c]; stamp(s.x, s.y, s.r, s.c === 0 && s.rot > 0); ctx.globalAlpha = 1;
 }
 }
 function loop(t) { if (t - last > 110) { draw(t); last = t; } requestAnimationFrame(loop); }
@@ -1158,7 +1163,7 @@ const todaySpent = spentOf(txOnDay(today())); const todayIn = incomeOf(txOnDay(t
 const perDay = Math.max(0, (budget - spent + todaySpent) / dLeft);
 const leftToday = perDay - todaySpent;
 const hr = new Date().getHours(); const hi = hr < 12 ? 'Buenos días' : hr < 19 ? 'Buenas tardes' : 'Buenas noches';
-const mascot = st.mascotOn ? `<button class="mascot" data-act="mascot" aria-label="${esc(mascotWho().name)} te da un consejo">${st.mascot && st.mascot.startsWith('i:') ? `<img alt="" src="${esc(st.mascot.slice(2))}">` : ((st.mascot || 's:pudin') === 's:pudin' && window.App && App.wear ? App.wear('ale', { scale: 4 }) : `<img class="pixel" alt="" src="${Pix.sprite((st.mascot || 's:pudin').slice(2), 4)}">`)}</button><div class="bubble" id="bubble">${esc(tip())}</div>` : '';
+const mascot = st.mascotOn ? `<button class="mascot" data-act="mascot" aria-label="${esc(mascotWho().name)} te da un consejo">${st.mascot && st.mascot.startsWith('i:') ? `<img alt="" src="${esc(st.mascot.slice(2))}">` : ((st.mascot || 's:pudin') === 's:pudin' && window.App && App.wear ? App.wear('ale', { scale: 4 }) : `<img class="pixel" alt="" src="${Pix.sprite((st.mascot || 's:pudin').slice(2), 4)}">`)}</button><div class="bubble" id="bubble" aria-live="polite">${esc(tip())}</div>` : '';
 const banner = bannerHTML('home', `<div class="greet">${hi}${st.name ? ', ' + esc(st.name) : ''} ✦<small>${cap(new Date().toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' }))}</small></div>${mascot}${privBtn('onbanner')}`);
 const recent = S.tx.slice(0, 5);
 const withA = st.assetsInNet !== false;
@@ -1571,7 +1576,15 @@ edittx: a => { const t = S.tx.find(x => x.id === a.dataset.id); if (t && t.qgrp)
 banner: a => pickBanner(a.dataset.k),
 pageicon: a => pickIcon(pageIcon(a.dataset.k), v => { S.settings.navIcons[a.dataset.k] = v; saveSettings(); renderNav(); render(); }, { title: 'Icono de ' + PAGES[a.dataset.k] }),
 assetsToggle: a => { S.settings.assetsInNet = a.dataset.v === '1'; saveSettings(); render(); },
-mascot: () => { const b = $('#bubble'); if (b) b.textContent = tip(); },
+mascot: a => {
+const b = $('#bubble'); if (!b) return;
+const msg = tip(); b.textContent = msg === b.textContent ? tip() : msg;
+const figure = a && a.firstElementChild;
+if (figure && figure.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+figure.animate([{translate:'0 0'},{translate:'0 -11px', rotate:'-7deg'},{translate:'0 0',rotate:'4deg'},{rotate:'0deg'}],{duration:520,easing:'ease-out'});
+b.animate([{scale:'.94'},{scale:'1.03'},{scale:'1'}],{duration:310});
+}
+},
 clearExamples: () => clearExamples(),
 mPrev: () => { S.month = addMonths(S.month, -1); render(); },
 mNext: () => { S.month = addMonths(S.month, 1); render(); },
@@ -2306,19 +2319,19 @@ const FR = (A.CFG && A.CFG.phrases && A.CFG.phrases.length) ? A.CFG.phrases : FR
 const goals = S.fin.goals.filter(g => !g.example || S.settings.examples);
 const top = n.tx.filter(t => t.type === 'expense').sort((a, b) => b.amount - a.amount).slice(0, 4);
 openSheet(d === A.today() ? 'Cierre del día con ' + A.mascotWho().name : 'Cierre del ' + A.fmtDate(d), `
-<div class="stack">
-<div class="row" style="gap:12px">${A.mascotImg(72, 4)}<div class="bubble-in">${rec.closed ? '¡Este día ya está cerrado! Igual puedes cambiar tu carita.' : n.tx.length ? `Hoy anotaste ${n.tx.length} ${n.tx.length === 1 ? 'movimiento' : 'movimientos'}. Te cuento cómo te fue ✦` : 'Hoy no anotaste nada. Si gastaste algo, anótalo antes de dormir y lo vemos juntos.'}</div></div>
+<div class="stack day-close">
+<div class="row evening" style="background-image:url('${Pix.banner('noche')}')">${A.mascotImg(72, 4)}<div class="bubble-in">${rec.closed ? '¡Este día ya está cerrado! Igual puedes cambiar tu carita.' : n.tx.length ? `Hoy anotaste ${n.tx.length} ${n.tx.length === 1 ? 'movimiento' : 'movimientos'}. Te cuento cómo te fue ✦` : 'Hoy no anotaste nada. Si gastaste algo, anótalo antes de dormir y lo vemos juntos.'}</div></div>
 <div class="grid2">
-<div class="card flat"><h3>Gastaste hoy</h3><div class="mid num">${money(n.spent)}</div>${n.income ? `<div class="faint pos">Entró ${money(n.income)}</div>` : ''}</div>
-<div class="card flat"><h3>${n.left >= 0 ? 'Te quedó' : 'Te pasaste'}</h3><div class="mid num ${n.left >= 0 ? 'pos' : 'neg'}">${money(Math.abs(n.left))}</div><div class="faint">de ${money(n.perDay)} para hoy</div></div>
+<div class="card flat"><h3>${A.iconHTML("s:bolsa",21)} Gastaste hoy</h3><div class="mid num">${money(n.spent)}</div>${n.income ? `<div class="faint pos">Entró ${money(n.income)}</div>` : ''}</div>
+<div class="card flat"><h3>${A.iconHTML("s:monedero",21)} ${n.left >= 0 ? 'Te quedó' : 'Te pasaste'}</h3><div class="mid num ${n.left >= 0 ? 'pos' : 'neg'}">${money(Math.abs(n.left))}</div><div class="faint">de ${money(n.perDay)} para hoy</div></div>
 </div>
 ${top.length ? `<div class="card flat"><h3>Lo más grande de hoy</h3>${top.map(t => { const c = A.cat(t.cat); return `<div class="row between" style="padding:3px 0"><span>${A.iconHTML(c ? c.icon : 's:moneda', 18)} ${esc(t.note || (c ? c.name : ''))}</span><b class="num">${money(t.amount)}</b></div>`; }).join('')}</div>` : ''}
 <p class="muted" style="margin:0">${n.left >= 0 ? `Mañana tendrás ${money(n.tomorrow)} para gastar.` : `Para compensar, mañana tendrás ${money(n.tomorrow)} para gastar. ¡Tú puedes!`}</p>
 ${n.left > 0.5 && goals.length && !rec.sent ? `<div class="card flat stack"><b>¿Mandamos lo que te quedó a una meta?</b><div class="chips">${goals.map(g => `<button class="chip" data-goal="${g.id}">${A.iconHTML(g.icon, 16)} ${esc(g.name)}</button>`).join('')}</div><div class="faint">Se suma a la meta y se anota como ahorro.</div></div>` : ''}
 ${rec.sent ? `<div class="faint">Ya mandaste ${money(rec.sent.amount)} a “${esc(rec.sent.name)}” ✦</div>` : ''}
-<div class="f">¿Cómo estuvo tu día?<div class="chips" style="margin-top:4px">${MOODS.map(([k, ic, nm]) => `<button class="chip" data-dm="${k}" aria-pressed="${mood === k}">${mi(ic)} ${nm}</button>`).join('')}</div></div>
+<div class="f day-mood">¿Cómo estuvo tu día?<div class="chips" style="margin-top:4px">${MOODS.map(([k, ic, nm]) => `<button class="chip" data-dm="${k}" aria-pressed="${mood === k}">${mi(ic)} ${nm}</button>`).join('')}</div></div>
 <label class="f">Algo que quieras recordar de hoy (opcional)<input class="in" id="aleNote" value="${esc(rec.note || '')}" placeholder="Ej. comí helado con mi mamá"></label>
-<div class="card flat" style="background:#fff6c4;border-color:#f6e3a3;text-align:center;font-weight:700">${esc(frase)}</div>
+<div class="card flat night-quote">${esc(frase)}</div>
 <button class="btn pink" id="aleClose" style="justify-content:center;padding:12px">${rec.closed ? 'Guardar cambios' : 'Cerrar el día ✦ (+1 estrellita)'}</button>
 <p class="faint" style="margin:0;text-align:center">Tu carita y tu nota también aparecen en tu journal.</p>
 </div>`, sh => {

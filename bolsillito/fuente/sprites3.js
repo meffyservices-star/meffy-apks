@@ -13,12 +13,23 @@ const SK = { d: '#7fb2d6', m: '#a9d3ef', l: '#d8eefb' };                // vidri
 const rr = (p, x, y, w, h, c) => { p.r(x, y, w, h, c); [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]].forEach(([a, b]) => p.clear(a, b)); };
 const checker = (p, x, y, w, h, a, b, s) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) p.px(x + i, y + j, (Math.floor(i / s) + Math.floor(j / s)) % 2 ? a : b); };
 
+// Bordado en los muebles de tela.
+function heartPatch(p,x,y) {
+  ['.ww..ww.', 'wppwwppw','wplppppw','wppppppw','.wppppw.','..wppw..','...ww...'].forEach((row,j)=>{
+    [...row].forEach((c,i)=>{if(c!=='.') p.px(x+i,y+j,c==='w'?CR.l:c==='l'?Q.l:Q.d);});
+  });
+}
 // ---------- camas ----------
 D('x_cama', 26, 34, p => {
   rr(p, 1, 0, 24, 7, W.m); p.r(2, 1, 22, 1, W.h); p.r(2, 2, 22, 1, W.l); p.r(1, 6, 24, 1, W.d); p.px(3, 3, W.d); p.px(22, 3, W.d);
   p.r(2, 7, 22, 24, CR.l); p.r(2, 7, 1, 24, CR.d); p.r(23, 7, 1, 24, CR.m);
   rr(p, 3, 8, 9, 5, '#ffffff'); rr(p, 14, 8, 9, 5, '#ffffff'); p.r(4, 12, 7, 1, CR.m); p.r(15, 12, 7, 1, CR.m);
   checker(p, 2, 15, 22, 14, Q.m, Q.l, 3); p.r(2, 15, 22, 2, Q.h); p.r(2, 17, 22, 1, Q.d); p.r(2, 28, 22, 1, Q.d);
+  for(const x of [3,14]) {
+    p.r(x+1, 8, 7, 1, Q.h); p.r(x+1, 13, 7, 1, CR.d); p.px(x,11,CR.m);
+  }
+  p.r(2,18,1,10,Q.d); p.r(22,18,1,10,Q.h);
+  heartPatch(p,9,19);
   rr(p, 1, 29, 24, 5, W.m); p.r(2, 30, 22, 1, W.l); p.r(1, 33, 24, 1, W.d);
 });
 D('x_cama_nube', 30, 34, p => {
@@ -95,7 +106,13 @@ D('x_piano', 26, 22, p => {
   p.r(1, 16, 24, 2, '#5a3838'); p.r(2, 18, 2, 4, '#5a3838'); p.r(22, 18, 2, 4, '#5a3838'); rr(p, 9, 18, 8, 4, Q.m);
 });
 // ---------- alfombras (planas, van debajo de todo) ----------
-D('x_alfombra', 34, 22, p => { checker(p, 1, 1, 32, 20, Q.m, Q.l, 3); p.r(1, 1, 32, 1, Q.h); p.r(0, 2, 1, 18, Q.d); p.r(33, 2, 1, 18, Q.d); for (let x = 2; x < 32; x += 3) { p.px(x, 0, Q.l); p.px(x, 21, Q.l); } });
+D('x_alfombra', 34, 22, p => {
+  rr(p,0,1,34,20,Q.d); rr(p,1,2,32,18,Q.h);
+  checker(p,2,3,30,16,Q.m,Q.l,3);
+  for(let x=2;x<32;x+=2){p.px(x,0,Q.m);p.px(x,21,Q.d);}
+  for(let x=4;x<32;x+=3){p.px(x,4,CR.l);p.px(x,17,CR.l);}
+  p.e(17,11,8.5,6,Q.h); heartPatch(p,13,8);
+});
 D('x_alfombra_verde', 34, 24, p => {
   p.r(1, 1, 32, 22, G.l); p.r(3, 3, 28, 18, '#fff6e8'); p.r(5, 5, 24, 14, G.h);
   [[5, 5], [26, 5], [5, 16], [26, 16]].forEach(([x, y]) => { p.r(x, y, 3, 3, Q.m); p.px(x + 1, y + 1, Q.h); });
@@ -146,14 +163,32 @@ D('x_arbolito', 18, 26, p => {
   p.r(8, 0, 2, 2, Y.m); p.px(7, 1, Y.l); p.px(10, 1, Y.l); p.px(8, 2, Y.l); p.r(7, 22, 4, 2, W.m); rr(p, 5, 23, 8, 3, Q.m);
 });
 // ---------- cosas de pared ----------
-D('x_ventana', 22, 20, p => {
-  rr(p, 2, 2, 18, 16, W.l); p.r(4, 4, 14, 12, SK.l); p.r(4, 4, 14, 4, '#eef8ff'); p.r(10, 4, 2, 12, W.l); p.r(4, 9, 14, 1, W.l); p.e(7, 6, 1.6, .8, '#ffffff');
-  p.r(0, 0, 22, 3, Q.l); p.r(0, 0, 22, 1, Q.m); p.r(0, 3, 4, 14, Q.l); p.r(18, 3, 4, 14, Q.l); p.r(0, 16, 4, 2, Q.m); p.r(18, 16, 4, 2, Q.m); p.r(1, 18, 20, 2, W.m);
-});
-D('x_ventana_noche', 22, 20, p => {
-  rr(p, 2, 2, 18, 16, W.l); p.r(4, 4, 14, 12, '#3d3a8c'); p.r(4, 4, 14, 4, '#2f2a6a'); p.r(10, 4, 2, 12, W.l); p.r(4, 9, 14, 1, W.l); p.e(15, 6.5, 1.8, 1.8, '#fff09a'); p.px(14, 6, '#3d3a8c'); p.px(6, 6, '#ffffff'); p.px(8, 12, '#ffffff');
-  p.r(0, 0, 22, 3, Q.l); p.r(0, 0, 22, 1, Q.m); p.r(0, 3, 4, 14, Q.l); p.r(18, 3, 4, 14, Q.l); p.r(0, 16, 4, 2, Q.m); p.r(18, 16, 4, 2, Q.m); p.r(1, 18, 20, 2, W.m);
-});
+function windowView(p,night) {
+  p.r(2,2,18,16,W.m);
+  p.r(4,3,14,13,night?'#43397e':SK.m);
+  p.r(4,9,14,7,night?'#7b67af':SK.l);
+  if(night) {
+    p.e(14,6,2,2,Y.l); p.e(15,5,1.5,1.5,'#43397e');
+    p.px(7,5,'#fff'); p.px(9,7,CR.l); p.px(13,11,Y.l);
+  } else {
+    p.r(6,6,4,1,'#fff'); p.r(7,5,2,1,'#fff'); p.e(14,6,1.8,1.8,Y.l);
+  }
+  for(let i=4;i<18;i++){
+    const h=[5,4,4,3,3,2,2,2,3,3,4,4,4,5][i-4];
+    p.r(i,16-h,1,h,night?'#56467b':G.m);
+    p.r(i,18-h,1,h-2,night?'#343261':G.d);
+  }
+  p.r(10,3,2,13,W.l); p.r(10,3,1,13,W.h); p.r(4,9,14,1,W.l);
+  for(let i=0;i<6;i++){
+    const h=[16,15,12,8,5,3][i], c=[Q.d,Q.l,Q.h,Q.m,Q.l,Q.d][i];
+    p.r(i,1,1,h,c); p.r(21-i,1,1,h,c);
+  }
+  for(const x of [0,18]){ p.r(x,10,4,2,Y.d); p.r(x,10,3,1,Y.l); }
+  p.r(0,0,22,1,W.m); p.r(1,1,20,1,Q.h); p.r(2,2,18,1,Q.m);
+  p.r(1,16,20,3,W.m); p.r(1,16,20,1,W.h); p.r(2,19,18,1,W.d);
+}
+D('x_ventana', 22, 20, p => windowView(p,false));
+D('x_ventana_noche', 22, 20, p => windowView(p,true));
 D('x_cuadro', 16, 13, p => { rr(p, 0, 0, 16, 13, Y.m); p.r(1, 1, 14, 1, Y.l); p.r(2, 2, 12, 9, SK.l); p.r(2, 7, 12, 4, LF.l); p.e(6, 9, 4, 2, LF.m); p.e(11, 4, 1.4, 1.4, Y.l); });
 D('x_marco', 16, 14, p => { rr(p, 0, 0, 16, 14, '#ffffff'); p.r(1, 1, 14, 1, CR.l); p.r(2, 2, 12, 10, CR.m); p.r(1, 12, 14, 1, CR.d); p.px(8, 0, Q.m); });
 D('x_corona', 16, 16, p => { for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; p.e(8 + Math.cos(a) * 5.5, 8.5 + Math.sin(a) * 5.5, 2, 2, k % 2 ? G.m : G.d); } p.e(8, 8.5, 3, 3, null); p.e(8, 3, 2.6, 2, Q.m); p.px(5, 3, Q.m); p.px(11, 3, Q.m); p.px(8, 3, Q.h); [[4, 11], [12, 11], [8, 14]].forEach(([x, y]) => p.px(x, y, Q.d)); });
@@ -173,10 +208,28 @@ const WALLS3 = {
 Object.keys(WALLS3).forEach(k => Pix.define('x_pared_' + k, { w: 144, h: 34, flat: true, fn(p) {
   for (let y = 0; y < 28; y++) for (let x = 0; x < 144; x++) p.px(x, y, WALLS3[k](x, y));
   if (k === 'cielo') [[20, 7], [62, 4], [104, 9], [130, 3]].forEach(([cx, cy]) => { p.e(cx, cy, 8, 2.6, '#ffffff'); p.e(cx - 4, cy - 1.5, 3.5, 2.4, '#ffffff'); });
-  p.r(0, 28, 144, 6, '#e9b8c6'); p.r(0, 28, 144, 1, '#fbd9e1'); p.r(0, 33, 144, 1, '#c98a9c');
+  // Papel de pared bordado y zócalo. Se conservan las coordenadas del editor.
+  if (['rosa','lila','menta'].includes(k)) {
+    const petals = k === 'menta' ? '#77bb9c' : k === 'rosa' ? '#ed91ab' : '#b595d8';
+    for(let y=5;y<27;y+=10) for(let x=(y===15?12:3);x<144;x+=18){
+      p.r(x-2,y,5,1,'w');p.r(x,y-2,1,5,'w');p.px(x,y,petals);
+      p.px(x+7,y+3,petals); p.px(x+8,y+2,'w');
+    }
+  }
+  p.r(0,27,144,7,'#e7aa9a');p.r(0,27,144,1,'#fff1d9');p.r(0,29,144,3,'#ffd4b4');
+  for(let x=0;x<144;x+=12){p.r(x,29,1,3,'#e9aa95');p.r(x+1,29,1,3,'#ffebcc');}
+  p.r(0,33,144,1,'#b77868');
 } }));
 const FLOORS3 = {
-  madera: (x, y) => { const col = Math.floor(x / 9); const off = (col % 3) * 13; const seam = x % 9 === 0 || (y + off) % 38 === 0; return seam ? '#c99a6c' : ((col % 2) ? '#f2d3a8' : '#eccb9c'); },
+  madera: (x,y) => {
+    const n=Math.floor(x/10), edge=x%10, end=(y+n*17)%36;
+    if (!edge || !end) return '#d4a17d';
+    if (edge===1 || end===1) return '#ffe0b9';
+    if (edge===9 || end===35) return '#edbb91';
+    if ((end===3||end===33) && (edge===3||edge===7)) return '#d9a078';
+    if ((edge===4&&end>=6&&end<11)||(edge===7&&end>=19&&end<29)) return '#ffe1bb';
+    return ['#ffdab0','#f9cda4','#ffd3a8','#f8cda1'][n%4];
+  },
   rosa: (x, y) => { const col = Math.floor(x / 9); const off = (col % 3) * 13; const seam = x % 9 === 0 || (y + off) % 38 === 0; return seam ? '#e9a9b9' : ((col % 2) ? '#fbd2dc' : '#f8c8d4'); },
   cafe: (x, y) => { const col = Math.floor(x / 9); const off = (col % 3) * 13; const seam = x % 9 === 0 || (y + off) % 38 === 0; return seam ? '#6b4026' : ((col % 2) ? '#9a6440' : '#915d3b'); },
   lila: (x, y) => { const col = Math.floor(x / 9); const off = (col % 3) * 13; const seam = x % 9 === 0 || (y + off) % 38 === 0; return seam ? '#a68ad6' : ((col % 2) ? '#cdb9f0' : '#c5aeec'); },

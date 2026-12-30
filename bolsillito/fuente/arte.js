@@ -38,9 +38,9 @@ icon('m_inicio home casita',({rect:R,panel:P,map:M,heart})=>{
   P(3,8,14,11,'k');R(4,9,12,8,'c');R(4,16,12,2,'t');R(4,10,12,1,'a');
   R(13,2,4,6,'k');R(14,3,2,4,'t');
   for(let i=0;i<8;i++){
-    R(8-i,1+i,4+2*i,2,'k'); R(9-i,2+i,2+2*i,1,i%2?'p':'l');
+    R(8-i,1+i,4+2*i,1,'k'); R(9-i,1+i,2+2*i,1,i%2?'p':'l');
   }
-  R(2,9,16,1,'r');R(5,8,3,1,'w');heart(8,4,'w');
+  R(1,9,18,1,'k');R(2,9,16,1,'r');R(5,8,3,1,'w');heart(8,4,'w');
   P(5,12,5,6,'b');R(6,13,3,5,'a');R(8,15,1,1,'y');
   M(11,12,['bvvb','viuv','vuwv','bbbb','mgmg']);
   M(2,15,['.p..','gm.g','gggg','.kkk']);
@@ -63,11 +63,18 @@ icon('m_journal book',({rect:R,panel:P,heart})=>{
   P(8,5,7,6,'w');heart(9,6,'r');R(12,15,3,5,'r');R(12,15,2,4,'p');R(13,18,1,2,'.');
   R(16,5,2,3,'s'); R(16,9,2,3,'u');
 });
-icon('m_anotar moneda',({rect:R,oval:O,shine})=>{
+function coin({rect:R,oval:O,shine},plus){
   O(10,10,9,10,'b');O(10,10,8,9,'a');O(10,9,8,8,'y');O(10,9,6,7,'c');
   O(10,10,6,6,'d');O(10,10,5,6,'y');
-  R(9,6,3,9,'d');R(6,9,9,3,'d');R(9,6,2,8,'w');R(6,9,8,2,'w');shine(3,4);shine(14,13);
-});
+  if (plus) {
+    R(9,6,3,9,'d');R(6,9,9,3,'d');R(9,6,2,8,'w');R(6,9,8,2,'w');
+  } else {
+    R(9,6,3,8,'d');R(9,6,1,7,'s');
+  }
+  shine(3,4);shine(14,13);
+}
+icon('m_anotar',b=>coin(b,true));
+icon('moneda',b=>coin(b,false));
 icon('m_mas more',({rect:R,panel:P,map:M})=>{
   P(1,3,18,13,'k');P(2,4,16,11,'t');P(2,4,16,9,'c');R(4,4,12,1,'w');
   M(4,14,['kcccck','kccck.','kcck..','kck...','kk....']);
@@ -86,17 +93,17 @@ icon('gift',({rect:R,panel:P,map:M})=>{
   M(4,1,['.bbb....bbb.','bsysb..bsyyb','byybbbbbsyyb','.bbbyyyabbb.','....baab....']);
 });
 icon('tarjeta',({rect:R,panel:P,shine})=>{
-  P(1,3,18,14,'k'); P(2,4,16,12,'p');R(2,4,15,2,'l');R(2,7,16,2,'k');R(2,9,16,1,'r');
+  P(1,3,18,14,'k'); P(2,4,16,12,'p');R(2,4,15,2,'l');R(2,7,16,2,'k');R(1,9,18,1,'k');R(2,9,16,1,'r');
   R(4,11,4,3,'y');R(4,11,4,1,'s');R(10,13,5,1,'w');R(3,15,14,1,'r');shine(14,4);
 });
 icon('banco',({rect:R,panel:P})=>{
-  for(let i=0;i<6;i++){const x=8-Math.floor(i*1.4);R(x,i+1,20-2*x,2,'k');R(x+1,i+2,18-2*x,1,i===5?'v':'u');}
+  for(let i=0;i<6;i++){const x=8-Math.floor(i*1.4);R(x,i+1,20-2*x,1,'k');if(i)R(x+2,i+1,16-2*x,1,i===5?'v':'u');}
   P(2,7,16,2,'v');R(9,4,2,2,'y');
   for(const x of [3,8,13]){R(x,9,4,6,'v');R(x+1,9,2,6,'i');R(x+1,10,1,5,'w');}
   P(1,15,18,4,'k');R(2,16,16,1,'i');R(2,17,16,1,'u');
 });
 icon('bolsa',({rect:R,panel:P,heart})=>{
-  P(6,1,8,8,'k');R(8,3,4,3,'c');P(3,5,14,14,'k');R(4,6,12,11,'j');R(4,6,12,2,'e');
+  P(6,1,8,8,'k');R(8,3,4,3,'.');P(3,5,14,14,'k');R(4,6,12,11,'j');R(4,6,12,2,'e');
   R(5,8,1,8,'e');R(15,7,1,10,'z');R(5,17,10,1,'z');heart(8,10,'w');
 });
 icon('game',({rect:R,panel:P})=>{
@@ -111,6 +118,61 @@ icon('alcancia',({rect:R,panel:P,oval:O,map:M})=>{
   M(3,2,['kk...','kpk..','klpk.','khhlk']);M(12,2,['...kk','..kpk','.kplk','klhhk']);
   R(6,15,2,3,'p');R(13,15,2,3,'p');
 });
+
+icon('m_movs',({rect:R,panel:P,map:M})=>{
+  P(2,2,16,16,'k');P(3,3,14,14,'t');P(4,3,12,13,'w');
+  P(6,0,8,5,'k');P(7,1,6,3,'p');R(8,1,4,1,'h');
+  for(let i=0;i<3;i++){R(5,6+3*i,2,2,i===0?'g':'p');R(8,6+3*i,6,1,'b');}
+  M(11,11,['..kkk..','.kyyyk.','kyssyyk','kyykyyk','kyyyyak','.kayak.','..kkk..']);
+});
+icon('goal',({rect:R,panel:P,shine,heart})=>{
+  P(3,5,14,14,'k');P(4,6,12,12,'v');R(4,7,11,10,'i');P(5,2,10,4,'k');
+  R(6,3,8,2,'a');R(6,3,7,1,'t');R(4,6,12,1,'u');
+  P(5,12,4,3,'d');R(5,12,4,2,'y');R(6,15,7,2,'a');R(7,15,6,1,'s');
+  P(11,13,4,3,'d');R(11,13,4,2,'y');heart(8,8,'p');shine(3,6);
+  R(5,9,1,3,'w');shine(14,1);
+});
+icon('planta',({rect:R,panel:P,map:M})=>{
+  R(9,5,2,9,'f');
+  M(1,3,['ffffff..','fmmmgff.','fmsmmmgf','.fggmmgf','..ffgggf','....ffff']);
+  M(11,1,['...fffff','..fgmmgf','.fgmmsmf','fgmmmggf','fgmmggf.','fgggff..','ffff....']);
+  P(4,11,12,8,'k');R(5,13,10,5,'d');R(5,14,9,3,'a');P(2,10,16,4,'k');R(3,11,14,2,'p');R(4,11,11,1,'l');R(5,11,2,1,'w');
+  M(8,14,['w.w','www','.w.']);
+});
+icon('trofeo',({rect:R,panel:P,heart})=>{
+  P(0,3,20,7,'k');P(1,4,18,5,'a');P(2,5,16,3,'.');
+  P(6,16,8,3,'k');R(7,16,6,2,'d');R(8,13,4,4,'k');R(9,13,2,4,'y');
+  P(5,6,10,8,'k');P(6,7,8,6,'a');P(4,1,12,11,'k');P(5,2,10,9,'y');
+  R(5,2,10,1,'s');R(5,3,1,7,'c');R(14,3,1,7,'a');R(6,10,8,1,'a');
+  R(6,4,1,3,'w');heart(8,5,'d');R(7,17,5,1,'t');
+});
+icon('lupa',({panel:P,oval:O,shine})=>{
+  for(let i=0;i<6;i++)P(10+i,10+i,5,5,'k');
+  for(let i=0;i<6;i++)P(11+i,11+i,3,3,'p');
+  O(8,8,7,8,'k');O(8,8,6,7,'p');O(8,8,5,6,'v');O(8,8,4,5,'u');O(7,7,3,4,'i');shine(5,4);
+});
+icon('heart',({map:M})=>{
+  M(1,2,[
+    '...kkkk....kkkk...','..kllllk..kllllk..','.klhhlllkklpppllk.','klhwwhllllllllpppk',
+    'klhwhllppppppppppk','kllhlpppppppppprrk','klpppppppppppprrrk','.klpppppppppprrrk.',
+    '..klpppppppprrrk..','...kppppppprrrk...','....kppppprrrk....','.....kppprrrk.....',
+    '......kprrrk......','.......krrk.......','........kk........'
+  ]);
+});
+icon('moon',({map:M})=>{
+  M(1,1,[
+    '......kk........','....kksk.....y..','...ksysk....ysy.','..ksysk......y..',
+    '.kswysk.........','.kswysk.........','kswwysk.........','ksyyysak........',
+    'ksyyysak.......k','ksyyyysak.....kk','.ksyyyysakkkkysk','.ksyyyyyssssyyak',
+    '..ksyyyyyyyyyak.','...ksyyyyyyaak..','....kkaaaaakk...','......kkkkk.....'
+  ]);
+});
+icon('x_burbuja',({oval:O,shine,map:M})=>{
+  O(8,12,7,8,'f');O(8,12,6,7,'u');O(8,11,6,6,'i');O(10,14,3,3,'e');
+  O(15,5,4,5,'v');O(15,5,3,4,'u');O(14,4,2,3,'i');shine(4,7);shine(13,2);
+  M(15,14,['.z.','zjz','.z.']);
+});
+
 
 // Fondos a 192 × 96. Una semilla por diseño evita saltos al volver a la misma pantalla.
 const names = {manzana:'Manzana con estrellas',picnic:'Picnic rosa',cielo:'Cielo celeste',

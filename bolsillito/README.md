@@ -34,6 +34,8 @@ Desde la carpeta `bolsillito` ejecuta `node --test tests/guardado.test.js` para 
 
 ## Historial
 
+- v131 · Nuevas ilustraciones en píxeles para las portadas, los iconos y la apertura del journal. Ajustes al cierre del día, las reacciones de la mascota, el cuarto, los cuidados, los juegos y la tienda.
+
 - v130 · Menos repeticiones en cuentas y movimientos, porcentajes en los frascos de ahorro.
 
 - v129 · Ajustes de contraste, espaciado y relieve en las siete pantallas principales. Nombres de metas y categorías más legibles en celulares.

@@ -134,7 +134,7 @@ A.screens.tienda = () => {
   else if (tab === 'ropa') body = probador + catalog;
   else if (tab === 'caj') body = boxes;
   else body = wishHTML() + destacado();
-  return `${head}<div class="shopfront">${front}</div><div class="shop-wrap"><div class="shop-in"><div class="shop-tabs">${tabs.map(([k, n]) => `<button data-act="shopTab" data-v="${k}" aria-pressed="${k === tab}">${esc(n)}</button>`).join('')}</div>${body}</div><div class="shop-floor"></div></div>`;
+  return `${head}<div class="shopfront">${front}<span class="shop-flowers" aria-hidden="true">${A.px('estrellita',24)}${A.px('heart',22)}</span></div><div class="shop-wrap"><div class="shop-in"><div class="shop-tabs">${tabs.map(([k, n]) => `<button data-act="shopTab" data-v="${k}" aria-pressed="${k === tab}">${esc(n)}</button>`).join('')}</div>${body}</div><div class="shop-floor"></div></div>`;
 };
 ACT.shopTab = a => { S.shopTab = a.dataset.v; A.render(); window.scrollTo(0, 0); };
 ACT.wishToggle = a => { const id = a.dataset.id, l = wish(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else { if (l.length >= 12) return toast('Tu lista tiene espacio para 12 deseos'); l.push(id); toast('Guardado en tu lista de deseos'); } A.saveSettings(); A.render(); };
