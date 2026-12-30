@@ -907,10 +907,15 @@ function txOnDay(d) { return S.tx.filter(t => t.date === d); }
 const ACCT_TYPES = [['efectivo', 'Efectivo', 's:monedero'], ['ahorro', 'Cuenta de ahorros', 's:banco'], ['corriente', 'Cuenta corriente', 's:banco_azul'], ['debito', 'Tarjeta de débito', 's:tarjeta_debito'], ['tarjeta', 'Tarjeta de crédito', 's:tarjeta'], ['virtual', 'Billetera digital / cuenta virtual', 's:billetera_digital'], ['alcancia', 'Alcancía / ahorro aparte', 's:alcancia'], ['inversion', 'Inversión', 's:inversion'], ['prestamo', 'Préstamo / deuda', 's:prestamo']];
 const WALLET = [['Efectivo', ['efectivo']], ['Cuentas bancarias', ['ahorro', 'corriente', 'banco']], ['Tarjetas de débito', ['debito']], ['Tarjetas de crédito', ['tarjeta']], ['Cuentas virtuales', ['virtual']], ['Ahorro e inversión', ['alcancia', 'inversion']], ['Préstamos y deudas', ['prestamo']]];
 const typeName = t => (ACCT_TYPES.find(x => x[0] === t) || [, t === 'banco' ? 'Cuenta de ahorros' : cap(t || '')])[1];
-function walletHTML(row) {
+function walletHTML(row, compact = false) {
 const known = new Set(WALLET.flatMap(w => w[1]));
 const groups = WALLET.map(([n, ts]) => [n, S.fin.accounts.filter(a => ts.includes(a.type))]).concat([['Otras', S.fin.accounts.filter(a => !known.has(a.type))]]).filter(g => g[1].length);
-return groups.map(([n, list]) => { const tot = list.reduce((s2, a) => s2 + acctBalance(a.id), 0); return `<div class="card"><div class="row between" style="margin-bottom:4px"><h3 style="margin:0">${esc(n)}</h3><b class="num ${tot < 0 ? 'neg' : ''}">${money(tot)}</b></div>${list.map(row).join('')}</div>`; }).join('');
+return groups.map(([n, list]) => {
+const single = compact && list.length === 1;
+const tot = list.reduce((sum, a) => sum + acctBalance(a.id), 0);
+const head = single ? '' : `<div class="row between" style="margin-bottom:4px"><h3 style="margin:0">${esc(n)}</h3><b class="num ${tot < 0 ? 'neg' : ''}">${money(tot)}</b></div>`;
+return `<div class="card${compact ? ' wallet-group' : ''}">${head}${list.map(a => row(a, single ? n : '')).join('')}</div>`;
+}).join('');
 }
 const isPlus = () => S.settings.plan === 'luna' || S.settings.plan === 'plus';
 // Orden de las categorías (la usuaria decide cuáles salen primero)
@@ -1230,7 +1235,7 @@ function txRow(t) {
 const c = cat(t.cat); const a = acct(t.acct); const to = acct(t.to);
 const cls = (t.type === 'income' || t.type === 'loan_in') ? 'income' : t.type === 'transfer' ? 'transfer' : t.recurring ? 'recurring' : '';
 const amt = (t.type === 'income' || t.type === 'loan_in') ? `<span class="amt pos num">+${cents(money(t.amount))}</span>` : t.type === 'transfer' ? `<span class="amt num">${cents(money(t.amount))}</span>` : `<span class="amt num">−${cents(money(t.amount))}</span>`;
-const sub = t.type === 'transfer' ? `${esc(a ? a.name : '?')} → ${esc(to ? to.name : '?')}` : (t.type === 'loan_in' || t.type === 'loan_out') ? `Préstamo${a ? ' · ' + esc(a.name) : ''}` : `${esc(c ? c.name : 'Sin categoría')}${a ? ' · ' + esc(a.name) : ''}`;
+const sub = t.type === 'transfer' ? `${esc(a ? a.name : '?')} → ${esc(to ? to.name : '?')}` : (t.type === 'loan_in' || t.type === 'loan_out') ? `Préstamo${a ? ' · ' + esc(a.name) : ''}` : [(!a || (t.note && t.note !== (c && c.name))) && (c ? c.name : 'Sin categoría'), a && a.name].filter(Boolean).map(v => esc(v)).join(' · ');
 const sel = S.sel; const canSel = sel && !t.qgrp && !/^loan_/.test(t.type);
 const on = canSel && sel.has(t.id);
 return `<button class="li ${cls}${sel ? ' selmode' : ''}${on ? ' sel-on' : ''}${sel && !canSel ? ' sel-no' : ''}" data-act="${sel ? (canSel ? 'selTx' : 'selNo') : 'edittx'}" data-id="${t.id}"${canSel ? ` aria-pressed="${on}"` : ''}>${canSel ? '<span class="selbox" aria-hidden="true"></span>' : ''}<span class="ic" style="background:${t.type === 'income' || t.type === 'loan_in' ? '#e3f3df' : t.type === 'transfer' ? '#fff4c2' : tintOf(t.cat)}">${iconHTML(t.type === 'transfer' ? 's:ui_transfer' : (c ? c.icon : 's:moneda'), 28)}</span><span class="tx-main"><b>${esc(t.note || (c ? c.name : 'Movimiento'))}</b><span>${sub}${t.feel && A_feels() && A_feels()[t.feel] ? ' · ' + A_feels()[t.feel].e : ''}${t.example ? ' · ejemplo' : ''}</span></span>${amt}</button>`;
@@ -1310,7 +1315,7 @@ if (f.q) { const q = f.q.toLowerCase(); list = list.filter(t => (t.note || '').t
 const groups = {}; list.forEach(t => (groups[t.date] = groups[t.date] || []).push(t));
 const tot = { in: incomeOf(list), out: spentOf(list, { withSaving: true }) };
 const compact = opts && opts.compact && !S.showFilters && !f.q && f.cat === 'all' && f.acct === 'all' && f.month === 'all';
-const days = Object.keys(groups).length ? Object.entries(groups).map(([d, items]) => { const closed = dayClosed(d); const tot = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0); return `<div class="daygrp ${closed ? 'closed' : ''}"><button class="dayhead" data-dayfold="${d}" aria-expanded="${!closed}"><span>${fmtDate(d)}<em>${items.length} ${items.length === 1 ? 'movimiento' : 'movimientos'}</em></span><span class="num ${tot > 0 ? 'pos' : ''}"><span>${cents(money(tot, { sign: true }))}</span><i class="chev"></i></span></button><div class="dayitems">${items.map(txRow).join('')}</div></div>`; }).join('') : '<div class="card empty">No hay movimientos con estos filtros.</div>';
+const days = Object.keys(groups).length ? Object.entries(groups).map(([d, items]) => { const closed = dayClosed(d); const tot = items.reduce((s, t) => s + (t.type === 'income' ? t.amount : t.type === 'expense' ? -t.amount : 0), 0); return `<div class="daygrp ${items.length === 1 && ['income', 'expense'].includes(items[0].type) ? 'just-one' : ''} ${closed ? 'closed' : ''}"><button class="dayhead" data-dayfold="${d}" aria-expanded="${!closed}"><span>${cap(fmtDate(d))}<em>${items.length} ${items.length === 1 ? 'movimiento' : 'movimientos'}</em></span><span class="num ${tot > 0 ? 'pos' : ''}"><span>${cents(money(tot, { sign: true }))}</span><i class="chev"></i></span></button><div class="dayitems">${items.map(txRow).join('')}</div></div>`; }).join('') : '<div class="card empty">No hay movimientos con estos filtros.</div>';
 const selBar = selBarHTML(list);
 if (compact) return `<div class="tabs-line">${[['all', 'Todos'], ['expense', 'Gastos'], ['income', 'Ingresos'], ['transfer', 'Transf.']].map(([v, n]) => `<button data-f="type" data-v="${v}" aria-pressed="${f.type === v}">${n}</button>`).join('')}</div>${selBar}<div class="list days">${days}</div>`;
 return `<div class="card stack">
@@ -1783,7 +1788,9 @@ ${A.header('goals', '<button class="btn sm" data-act="newgoal">Nueva +</button>'
 ${S.fin.goals.length ? S.fin.goals.map(g => {
 const p = g.target ? Math.min(1, g.saved / g.target) : 0; const left = Math.max(0, g.target - g.saved);
 let eta = ''; if (g.date) { const months = Math.max(1, (A.parseYmd(g.date) - new Date()) / (30.4 * 864e5)); eta = `Para el ${A.fmtDate(g.date)} necesitas ${money(left / months)} al mes.`; }
-return `<div class="card stack"><div class="row" style="gap:14px">${jar(p, g.color)}<div style="flex:1;min-width:0"><div class="row between"><b style="font-size:17px">${iconHTML(g.icon, 22)} ${esc(g.name)}</b><button class="btn ghost sm" data-act="editgoal" data-id="${g.id}">Editar</button></div><div class="mid num">${money(g.saved)} <span class="faint">de ${money(g.target)}</span></div><div class="prog" style="margin:6px 0"><i style="width:${p * 100}%"></i></div><div class="faint">${p >= 1 ? '¡Meta cumplida! ✦' : 'Te faltan ' + money(left) + '. ' + eta}</div></div></div><div class="row"><button class="btn pink sm" data-act="contrib" data-id="${g.id}">Agregar dinero</button><button class="btn sm" data-act="withdraw" data-id="${g.id}">Sacar</button></div></div>`;
+const tone = /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#ffd3e6';
+const fill = parseInt(tone.slice(5), 16) > parseInt(tone.slice(1,3), 16) ? '#669ee2' : '#ef739b';
+return `<div class="card stack goal-card" style="--jar:${tone};--fill:${fill}"><div class="row" style="gap:14px"><div class="goal-jar">${jar(p, tone)}<b>${Math.round(p * 100)}%</b></div><div style="flex:1;min-width:0"><div class="row between"><b style="font-size:17px">${iconHTML(g.icon, 22)} ${esc(g.name)}</b><button class="btn ghost sm" data-act="editgoal" data-id="${g.id}">Editar</button></div><div class="mid num">${money(g.saved)} <span class="faint">de ${money(g.target)}</span></div><div class="prog" style="margin:6px 0"><i style="width:${p * 100}%"></i></div><div class="faint">${p >= 1 ? '¡Meta cumplida! ✦' : '<b>Te faltan ' + money(left) + '.</b>' + (eta ? '<br>' + eta : '')}</div></div></div><div class="row"><button class="btn pink sm" data-act="contrib" data-id="${g.id}">Agregar dinero</button><button class="btn sm" data-act="withdraw" data-id="${g.id}">Sacar</button></div></div>`;
 }).join('') : '<div class="card empty">Crea una meta: un viaje, un fondo de emergencia, algo lindo para ti.</div>'}`;
 function jar(p, color) {
 const h = Math.round(56 * p);
@@ -2448,7 +2455,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
   if (performance.now() < 20000 || document.hidden) return go();
   document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); go(); } });
 });
-window.BOLS_V = 'v129';
+window.BOLS_V = 'v130';
 A.ACTIONS.forceUpdate = async () => { if (Store.localError) return A.toast(Store.localError); A.toast('Buscando…'); try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {} location.reload(); };
 A.ACTIONS.aleOpen = () => summary();
 const tipFn = A.ACTIONS.mascot;

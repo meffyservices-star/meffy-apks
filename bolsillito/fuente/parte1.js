@@ -258,7 +258,13 @@ ${netChart(withA)}
 </section>
 <section class="stack">
 <div class="ph"><span class="pill sm">Mis cuentas</span></div>
-${S.fin.accounts.length ? A.walletHTML(a => { const b = A.acctBalance(a.id); const nc = insts().filter(c => c.acct === a.id && paid(c) < c.n).length; return `<button class="acct" data-act="acctd" data-id="${a.id}" style="width:100%;background:none;border:0;border-bottom:1px dashed var(--glass-line);text-align:left;color:inherit;font:inherit;cursor:pointer"><span class="ic">${iconHTML(a.icon, 32)}</span><span class="n">${esc(a.name)}<small>${esc(A.typeName(a.type))}${a.liability && a.due ? ' · paga el día ' + a.due : ''}${nc ? ' · ' + nc + (nc === 1 ? ' compra' : ' compras') + ' a cuotas' : ''}</small></span><b class="num ${b < 0 ? 'neg' : ''}">${money(b)}</b></button>`; }) : '<div class="card empty">Agrega tu efectivo, bancos, tarjetas y cuentas virtuales.</div>'}
+${S.fin.accounts.length ? A.walletHTML((a, group) => {
+const b = A.acctBalance(a.id);
+const nc = insts().filter(c => c.acct === a.id && paid(c) < c.n).length;
+const type = A.typeName(a.type);
+const hint = [type !== a.name && type, a.liability && a.due && 'Paga el día ' + a.due, nc && nc + (nc === 1 ? ' compra' : ' compras') + ' a cuotas'].filter(Boolean).join(' · ') || (group !== a.name && group);
+return `<button class="acct" data-act="acctd" data-id="${a.id}" data-type="${esc(a.type)}"><span class="ic">${iconHTML(a.icon, 32)}</span><span class="n">${esc(a.name)}${hint ? '<small>' + esc(hint) + '</small>' : ''}</span><b class="num ${b < 0 ? 'neg' : ''}">${money(b)}</b></button>`;
+}, true) : '<div class="card empty">Agrega tu efectivo, bancos, tarjetas y cuentas virtuales.</div>'}
 </section>
 ${(() => { const L = findSubs(); if (!L.length) return ''; const m = r2(L.reduce((s2, x) => s2 + x.monthly, 0)); return `<button class="card row" data-go="suscripciones" style="gap:12px;width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer">${iconHTML('s:repeat', 34)}<div style="flex:1"><b>Tus suscripciones: ${money(m)} al mes</b><div class="faint">${L.length} ${L.length === 1 ? 'suscripción' : 'suscripciones'} · ${money(r2(m * 12))} al año</div></div><span class="faint">›</span></button>`; })()}
 <section class="stack">

@@ -34,6 +34,8 @@ Desde la carpeta `bolsillito` ejecuta `node --test tests/guardado.test.js` para 
 
 ## Historial
 
+- v130 · Menos repeticiones en cuentas y movimientos, porcentajes en los frascos de ahorro.
+
 - v129 · Ajustes de contraste, espaciado y relieve en las siete pantallas principales. Nombres de metas y categorías más legibles en celulares.
 
 - v128 · Guardado local inmediato, reintentos de sincronización, revisión de conflictos y copia de emergencia en Más.

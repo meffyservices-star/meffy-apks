@@ -2954,3 +2954,48 @@ body.night .nw-chart text[fill="#c2456e"] { fill: var(--accent); }
     translate: 0 2px;
   }
 }
+
+/* Billetera, movimientos y metas */
+.wallet-group, .goal-card, .daygrp { box-shadow:inset 0 1px #fff3,0 2px var(--glass-line),var(--soft-shadow); }
+.wallet-group { padding:6px 12px; border-radius:21px; }
+.wallet-group .acct { width:100%; text-align:left; padding-inline:4px; background:none; border:0; border-bottom:1px dashed var(--glass-line); color:inherit; font:inherit; cursor:pointer; gap:10px; min-height:66px; overflow-wrap:anywhere; }
+.wallet-group .acct:last-child { border-bottom:0; }
+.wallet-group .acct .ic { background:#e1edff; }
+.wallet-group [data-type=efectivo] .ic {background:#fff1c7}
+.wallet-group [data-type=tarjeta] .ic {background:#ffe0ec}
+.wallet-group :is([data-type=alcancia],[data-type=inversion]) .ic {background:#e0f0df}
+.wallet-group .acct .ic, .daygrp .ic { width:44px;height:44px;box-shadow:var(--sticker);border-radius:15px; }
+.wallet-group .acct .n { font-weight:800;line-height:1.28; }
+.wallet-group .acct .n small { color:var(--ink-faint);margin-top:2px;font-weight:600; }
+.wallet-group .acct .num { font:600 18px var(--f-display); }
+.wallet-group .acct:after { content:'';height:7px;width:7px;flex-shrink:0;transform:rotate(45deg);border-right:2px solid var(--ink-soft);border-top:2px solid var(--ink-soft);opacity:.65; }
+.loan-tot { background:linear-gradient(130deg, color-mix(in srgb, var(--accent) 12%, var(--glass-strong)),var(--glass-strong));border:0; }
+.loan-tot.in { background:linear-gradient(130deg, color-mix(in srgb, #80caa0 17%, var(--glass-strong)),var(--glass-strong)); }
+@media(max-width:355px){ .wallet-group .acct .num {font-size:16px}.wallet-group .acct{gap:6px} }
+[data-page=home] .tabs-line { padding:4px;gap:2px;border:0;box-shadow:var(--soft-shadow);background:var(--glass);border-radius:22px; }
+[data-page=home] .tabs-line button {flex:1;margin:0;padding:7px 0;border:0;border-radius:18px;font-size:14px; }
+[data-page=home] .tabs-line button[aria-pressed=true] {background:var(--pill);color:var(--pill-ink);box-shadow:var(--sticker);}
+.daygrp .dayhead {padding:9px 16px;gap:6px;flex-wrap:wrap;background:color-mix(in srgb,var(--accent) 10%,var(--glass));color:var(--ink);font-size:13px;}
+.daygrp .dayhead em {opacity:1;color:var(--ink-faint);font-size:11.5px;font-weight:600;}
+.just-one:not(.closed) .dayhead .num>span,.just-one:not(.closed) .dayhead em {display:none;}
+.daygrp .dayitems {padding-block:3px;}
+.daygrp .tx-main>span {color:var(--ink-faint);white-space:normal;line-height:1.25;text-wrap:pretty;overflow-wrap:anywhere}
+.daygrp .amt {font-size:17px;}
+.daygrp .dayhead .num.pos {color:color-mix(in srgb,var(--pos) 65%,var(--ink));}
+.goal-card {background:linear-gradient(115deg,color-mix(in srgb,var(--jar) 38%,var(--glass-strong)),var(--glass-strong) 65%);gap:12px;}
+body.night .goal-card{background:linear-gradient(125deg,color-mix(in srgb,var(--jar) 12%,var(--glass-strong)),var(--glass-strong) 65%);}
+.goal-card .faint{color:color-mix(in srgb, var(--ink-soft) 65%,var(--ink));font-family:var(--f-body);}
+.goal-card .faint b{color:var(--ink);font-weight:800;}
+.goal-card .prog{height:12px;border-color:var(--jar);background:var(--glass-strong);}
+.goal-card .prog i { background:repeating-linear-gradient(-48deg,#fff2 0px 5px,transparent 5px 10px),var(--fill);box-shadow:inset 0 -2px #7734261f; }
+.goal-jar{display:grid;justify-items:center;gap:4px;}
+.goal-jar svg {filter:drop-shadow(0 3px 0 #7b463522);}
+.goal-jar svg text{fill:#8a4d4f}
+.goal-jar b{background:color-mix(in srgb,var(--jar) 75%,white);color:#613445;padding:2px 10px;font:600 14px var(--f-display);border-radius:20px;}
+.goal-card [data-act=contrib]{ background:linear-gradient(#fa86a8,#ed739b);box-shadow:0 3px #d66087; }
+.goal-card > .row:last-child .btn {min-height:34px;}
+.goal-card .row.between {gap:6px;flex-wrap:wrap;}
+.goal-card .row.between b {line-height:1.15;overflow-wrap:anywhere;flex:1;min-width:90px}
+.goal-card .row.between img {vertical-align:-4px;}
+.goal-card .mid {margin-top:5px;overflow-wrap:anywhere}
+.goal-card .btn.ghost{padding:4px 6px;font-size:12px;text-decoration:underline;text-decoration-color:var(--glass-line);text-underline-offset:3px}
