@@ -255,101 +255,11 @@ for (let i = 0; i < px.length; i += 4) { if (!px[i + 3]) continue; const key = p
 ctx.putImageData(id, 0, 0); return (d.tints[v] = cv.toDataURL());
 }
 function rnd(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function bands(ctx, W, H, cols, rand) {
-const n = cols.length;
-for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-const t = y / H * (n - 1); const i = Math.floor(t); const f = t - i;
-const dither = ((x + y) % 2 === 0 ? 0.25 : -0.25) + (rand() - 0.5) * 0.2;
-ctx.fillStyle = cols[Math.min(n - 1, f + dither > 0.5 ? i + 1 : i)];
-ctx.fillRect(x, y, 1, 1);
-}
-}
-function cloud(ctx, x, y, w, c, c2) {
-ctx.fillStyle = c;
-for (let i = 0; i < w; i += 3) { const h = 3 + Math.round(Math.sin(i * 0.7) * 2 + 2); ctx.fillRect(x + i, y - h, 4, h + 3); }
-ctx.fillRect(x - 2, y, w + 6, 4);
-if (c2) { ctx.fillStyle = c2; ctx.fillRect(x - 2, y + 3, w + 6, 1); }
-}
-function pstar(ctx, x, y, c) { ctx.fillStyle = c; ctx.fillRect(x, y - 2, 1, 5); ctx.fillRect(x - 2, y, 5, 1); ctx.fillRect(x - 1, y - 1, 3, 3); }
-function scallop(ctx, W, y, c, dots) { ctx.fillStyle = c; ctx.fillRect(0, y + 2, W, 60); for (let x = 0; x < W; x += 6) { ctx.fillRect(x + 1, y, 4, 1); ctx.fillRect(x, y + 1, 6, 1); } if (dots) { ctx.fillStyle = '#ffffff'; for (let x = 3; x < W; x += 7) for (let yy = y + 5; yy < y + 40; yy += 6) ctx.fillRect(x + ((yy / 6) % 2 ? 3 : 0), yy, 1, 1); } }
-const BANNERS = {
-manzana: { name: 'Manzana con estrellas', draw(ctx, W, H, r) {
-for (let x = 0; x < W; x++) { ctx.fillStyle = Math.floor(x / 6) % 2 ? '#fdf6e6' : '#fbeed3'; ctx.fillRect(x, 0, 1, H); }
-const cs = ['#ffb3cb', '#9fd6f2', '#ffe27a']; for (let i = 0; i < 22; i++) pstar(ctx, 3 + Math.floor(r() * (W - 6)), 3 + Math.floor(r() * 26), cs[i % 3]);
-for (let i = 0; i < 26; i++) { ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.floor(r() * W), Math.floor(r() * 32), 1, 1); }
-ctx.fillStyle = '#ffffff'; scallop(ctx, W, H - 10, '#ffffff'); scallop(ctx, W, H - 8, '#f48fb1', true);
-} },
-picnic: { name: 'Picnic rosa', draw(ctx, W, H, r) {
-for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const a = Math.floor(x / 5) % 2, b = Math.floor(y / 5) % 2; ctx.fillStyle = a && b ? '#f7a8c2' : (a || b) ? '#fcd0de' : '#fff4f6'; ctx.fillRect(x, y, 1, 1); }
-const heart = (x, y) => { ctx.fillStyle = '#e0577f'; ctx.fillRect(x, y, 2, 1); ctx.fillRect(x + 3, y, 2, 1); ctx.fillRect(x - 1, y + 1, 7, 2); ctx.fillRect(x, y + 3, 5, 1); ctx.fillRect(x + 1, y + 4, 3, 1); ctx.fillRect(x + 2, y + 5, 1, 1); };
-for (let i = 0; i < 6; i++) heart(8 + i * 19 + Math.floor(r() * 4), 8 + Math.floor(r() * 26));
-scallop(ctx, W, H - 6, '#ffffff');
-} },
-cielo: { name: 'Cielo celeste', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#a9dcf5', '#c4e8fa', '#ddf2fc', '#fdf2f6'], r);
-cloud(ctx, 6, 30, 26, '#ffffff', '#ffe0ea'); cloud(ctx, 58, 38, 32, '#ffffff', '#ffe0ea'); cloud(ctx, 94, 22, 20, '#ffffff', '#ffe0ea');
-const cs = ['#ffb3cb', '#ffe27a', '#ffffff']; for (let i = 0; i < 12; i++) pstar(ctx, 4 + Math.floor(r() * (W - 8)), 4 + Math.floor(r() * 16), cs[i % 3]);
-} },
-pradera: { name: 'Pradera de manzanas', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#ddf2fc', '#eef8fd', '#fdf6e6'], r);
-ctx.fillStyle = '#c3e391'; for (let x = 0; x < W; x++) { const h = 12 + Math.round(Math.sin(x / 13) * 3); ctx.fillRect(x, H - h, 1, h); }
-ctx.fillStyle = '#9ccb62'; for (let x = 0; x < W; x++) { const h = 7 + Math.round(Math.sin(x / 8 + 2) * 2); ctx.fillRect(x, H - h, 1, h); }
-const tree = (x) => { ctx.fillStyle = '#8a5a3c'; ctx.fillRect(x, H - 20, 2, 10); ctx.fillStyle = '#8cbf4f'; for (let j = -7; j <= 7; j++) for (let i = -8; i <= 8; i++) if (i * i / 64 + j * j / 49 <= 1) ctx.fillRect(x + i, H - 26 + j, 1, 1); ctx.fillStyle = '#f27ea1'; [[-4, -3], [3, -5], [5, 1], [-2, 2], [0, -6]].forEach(([i, j]) => ctx.fillRect(x + i, H - 26 + j, 2, 2)); };
-tree(22); tree(88);
-for (let i = 0; i < 20; i++) { ctx.fillStyle = ['#ffffff', '#fff09a', '#ffc4d6'][i % 3]; ctx.fillRect(Math.floor(r() * W), H - 2 - Math.floor(r() * 6), 1, 1); }
-pstar(ctx, 56, 8, '#ffe27a'); pstar(ctx, 66, 14, '#ffb3cb');
-} },
-noche: { name: 'Noche de luna', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#3d3a8c', '#5b4fb0', '#8b6fcf', '#c792d8', '#f2b3d6'], r);
-for (let i = 0; i < 70; i++) { ctx.fillStyle = r() > .8 ? '#fff6c8' : '#ffffff'; ctx.fillRect(Math.floor(r() * W), Math.floor(r() * H * .7), 1, 1); }
-ctx.fillStyle = '#fff1b0'; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) if (i * i + j * j <= 25 && (i - 2) ** 2 + (j + 1) ** 2 > 16) ctx.fillRect(96 + i, 11 + j, 1, 1);
-cloud(ctx, 6, 38, 26, '#f7c6e2', '#e59ac6'); cloud(ctx, 44, 42, 34, '#fbd5ea', '#eaa6cf'); cloud(ctx, 88, 39, 28, '#f7c6e2', '#e59ac6');
-} },
-atardecer: { name: 'Atardecer rosa', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#ffb5c9', '#ffc7b2', '#ffd9a8', '#ffe9c2'], r);
-ctx.fillStyle = '#fff3c4'; for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) if (i * i + j * j <= 81) ctx.fillRect(60 + i, 34 + j, 1, 1);
-ctx.fillStyle = '#f59fb6'; ctx.fillRect(0, 38, W, 8); ctx.fillStyle = '#ec86a3'; for (let x = 0; x < W; x += 5) ctx.fillRect(x, 39 + (x % 3), 3, 1);
-cloud(ctx, 10, 18, 22, '#fff0f4'); cloud(ctx, 84, 14, 26, '#fff0f4');
-ctx.fillStyle = '#7a4d6e'; [[30, 10], [36, 8], [42, 11]].forEach(([x, y]) => { ctx.fillRect(x, y, 1, 1); ctx.fillRect(x + 1, y - 1, 1, 1); ctx.fillRect(x + 2, y, 1, 1); });
-} },
-jardin: { name: 'Jardín de hongos', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#c8ecff', '#dff4ff', '#eafbe9'], r);
-cloud(ctx, 14, 12, 18, '#ffffff'); cloud(ctx, 76, 9, 24, '#ffffff');
-ctx.fillStyle = '#9fdcae'; for (let x = 0; x < W; x++) { const h = 10 + Math.round(Math.sin(x / 11) * 3); ctx.fillRect(x, H - h, 1, h); }
-ctx.fillStyle = '#76c48f'; for (let x = 0; x < W; x++) { const h = 6 + Math.round(Math.sin(x / 7 + 1) * 2); ctx.fillRect(x, H - h, 1, h); }
-for (let i = 0; i < 26; i++) { ctx.fillStyle = ['#ffc2dc', '#fff3a8', '#ffffff', '#d9ccff'][i % 4]; ctx.fillRect(Math.floor(r() * W), H - 2 - Math.floor(r() * 6), 1, 1); }
-const m = (x, y, c) => { ctx.fillStyle = '#fff4e2'; ctx.fillRect(x + 2, y + 3, 3, 4); ctx.fillStyle = c; ctx.fillRect(x, y + 1, 7, 2); ctx.fillRect(x + 1, y, 5, 1); ctx.fillStyle = '#fff'; ctx.fillRect(x + 2, y + 1, 1, 1); ctx.fillRect(x + 5, y + 1, 1, 1); };
-m(20, H - 13, '#f58fbd'); m(96, H - 12, '#a893ec'); m(54, H - 10, '#f58fbd');
-} },
-nubes: { name: 'Nubes pastel', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#b9d8ff', '#cfd2ff', '#e8cdf6', '#ffd6ea'], r);
-cloud(ctx, 4, 20, 30, '#ffffff', '#f2e6ff'); cloud(ctx, 52, 30, 36, '#ffffff', '#f2e6ff'); cloud(ctx, 92, 16, 24, '#ffffff', '#f2e6ff'); cloud(ctx, 26, 44, 40, '#fff6fb'); cloud(ctx, 84, 46, 34, '#fff6fb');
-for (let i = 0; i < 14; i++) { ctx.fillStyle = '#fffbd0'; ctx.fillRect(Math.floor(r() * W), Math.floor(r() * 12), 1, 1); }
-} },
-estrellas: { name: 'Lluvia de estrellas', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#1d1b4a', '#2c2770', '#463a8f', '#6d4fa8'], r);
-for (let i = 0; i < 110; i++) { ctx.fillStyle = ['#ffffff', '#fff3a8', '#ffc2dc', '#bfe0ff'][Math.floor(r() * 4)]; ctx.fillRect(Math.floor(r() * W), Math.floor(r() * H), 1, 1); }
-const sh = (x, y, n) => { for (let i = 0; i < n; i++) { ctx.fillStyle = i < 2 ? '#ffffff' : (i < 6 ? '#fff3a8' : '#c9b8f5'); ctx.fillRect(x - i, y + Math.floor(i / 2), 1, 1); } };
-sh(98, 8, 14); sh(40, 4, 10);
-ctx.fillStyle = '#fff3a8'; [[20, 20], [70, 30], [104, 34]].forEach(([x, y]) => { ctx.fillRect(x, y - 1, 1, 3); ctx.fillRect(x - 1, y, 3, 1); });
-} },
-cerezo: { name: 'Cerezo', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#fff1f6', '#ffe1ec', '#ffd2e4'], r);
-ctx.fillStyle = '#8a5a6e'; let x = 0, y = 8; for (let i = 0; i < 80; i++) { ctx.fillRect(x, y, 1, 2); x++; if (i % 6 === 0) y++; }
-ctx.fillRect(40, 18, 1, 8); for (let i = 0; i < 18; i++) ctx.fillRect(40 + i, 22 - Math.floor(i / 4), 1, 1);
-for (let i = 0; i < 70; i++) { const bx = Math.floor(r() * 84), by = 4 + Math.floor(bx / 6) + Math.floor(r() * 10) - 3; ctx.fillStyle = r() > .5 ? '#ff9ec3' : '#ffc2dc'; ctx.fillRect(bx, by, 2, 2); }
-for (let i = 0; i < 16; i++) { ctx.fillStyle = '#ffb3cf'; ctx.fillRect(Math.floor(r() * W), 26 + Math.floor(r() * 20), 1, 1); }
-} },
-menta: { name: 'Bosque de menta', draw(ctx, W, H, r) {
-bands(ctx, W, H, ['#d7f5e8', '#c5ecdc', '#b0e0cf'], r);
-for (let t = 0; t < 9; t++) { const tx = 6 + t * 14 + Math.floor(r() * 4), th = 16 + Math.floor(r() * 10); ctx.fillStyle = t % 2 ? '#6cc08b' : '#58a97a'; for (let j = 0; j < th; j++) { const w = Math.floor(j / 2) + 1; ctx.fillRect(tx - w, H - th - 4 + j, w * 2 + 1, 1); } ctx.fillStyle = '#a8714f'; ctx.fillRect(tx, H - 5, 1, 5); }
-for (let i = 0; i < 20; i++) { ctx.fillStyle = '#fff6c8'; ctx.fillRect(Math.floor(r() * W), Math.floor(r() * 20), 1, 1); }
-} }
-};
+const BANNERS = {}; // arte.js
 const bcache = {};
 function banner(id) {
 if (bcache[id]) return bcache[id];
-const b = BANNERS[id] || BANNERS.noche; const W = 120, H = 46;
+const b = BANNERS[id] || BANNERS.noche; const W = b.w || 120, H = b.h || 46;
 const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
 b.draw(cv.getContext('2d'), W, H, rnd(id.length * 977 + 13));
 return (bcache[id] = cv.toDataURL());
@@ -2455,7 +2365,7 @@ if (navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',
   if (performance.now() < 20000 || document.hidden) return go();
   document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); go(); } });
 });
-window.BOLS_V = 'v130';
+window.BOLS_V = 'v131';
 A.ACTIONS.forceUpdate = async () => { if (Store.localError) return A.toast(Store.localError); A.toast('Buscando…'); try { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch (e) {} location.reload(); };
 A.ACTIONS.aleOpen = () => summary();
 const tipFn = A.ACTIONS.mascot;
